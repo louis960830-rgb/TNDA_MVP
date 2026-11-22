@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>面相館</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@500;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- 開場：進入命館 -->
+  <section id="intro" class="intro">
+    <div class="intro-inner">
+      <p class="intro-kicker">傳統相法 × 臉部量測</p>
+      <div class="face3d-wrap" id="face3d-wrap">
+        <canvas id="face3d" aria-label="可以拖曳轉動的 3D 臉"></canvas>
+        <div class="face3d-ui">
+          <span id="face3d-status" class="face3d-status"></span>
+        </div>
+      </div>
+      <h1 class="intro-title">面相館</h1>
+      <p class="intro-lead">對著鏡頭坐好，照著傳統相法，<br>幫你看一次面相。每個結論都量給你看。</p>
+      <button id="btn-light" class="btn btn-primary btn-lamp" type="button">點燈・開始</button>
+      <label class="btn btn-ghost" for="file-input">或上傳一張正面照</label>
+      <input id="file-input" type="file" accept="image/*" hidden>
+      <p class="intro-privacy">你的影像只在這台電腦的瀏覽器裡運算，不會上傳、不會儲存。</p>
+    </div>
+  </section>
+
+  <!-- 主畫面 -->
+  <main id="app" class="app" hidden>
+    <header class="topbar">
+      <span class="brand">面相館</span>
+      <div class="top-tools">
+        <button type="button" class="sound-btn" id="btn-music">音樂・開</button>
+        <button type="button" class="sound-btn" id="btn-sfx">音效・開</button>
+        <button type="button" class="sound-btn" id="btn-fs">全螢幕</button>
+      </div>
+      <ol class="steps" id="steps">
+        <li data-step="align">對準</li>
+        <li data-step="scan">掃描</li>
+        <li data-step="hairline">定髮際</li>
+        <li data-step="result">解說</li>
+        <li data-step="liunian">流年</li>
+        <li data-step="direction">方向</li>
+        <li data-step="jiao">擲筊</li>
+        <li data-step="morph">變臉</li>
+      </ol>
+    </header>
+
+    <div class="layout">
+      <div class="viewport" id="viewport">
+        <canvas id="view"></canvas>
+        <div class="hint" id="hint"></div>
+      </div>
+      <aside class="panel" id="panel"></aside>
+    </div>
+  </main>
+
+  <!-- 過場 -->
+  <div id="trans" class="trans" hidden aria-hidden="true">
+    <div class="trans-ink"></div>
+    <div class="trans-body">
+      <div class="trans-char-wrap">
+        <div class="trans-char" id="trans-char"></div>
+        <div class="trans-seal" id="trans-seal">面<br>相</div>
+      </div>
+      <div class="trans-rule" id="trans-rule"></div>
+      <div class="trans-title" id="trans-title"></div>
+      <div class="trans-sub" id="trans-sub"></div>
+    </div>
+  </div>
+
+  <!-- 載入與錯誤訊息 -->
+  <div id="overlay" class="overlay" hidden>
+    <div class="overlay-box">
+      <div class="spinner" id="overlay-spinner"></div>
+      <p id="overlay-text"></p>
+      <div id="overlay-actions" class="overlay-actions"></div>
+    </div>
+  </div>
+
+  <video id="video" playsinline muted hidden></video>
+
+  <script src="js/measure.js"></script>
+  <script src="js/sources.js"></script>
+  <script src="js/rules.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/face3d-data.js"></script>
+  <script src="js/face3d.js"></script>
+  <script src="js/book.js"></script>
+  <script src="js/part-trans.js"></script>
+  <script src="js/morph.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/intro-scene.js"></script>
+  <script src="js/cursor.js"></script>
+</body>
+</html>
