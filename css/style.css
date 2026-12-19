@@ -1079,3 +1079,9 @@ html.flame-cursor textarea { cursor: text !important; }
 }
 @keyframes xbIn { from { opacity: 0; } }
 @keyframes xbOut { to { opacity: 0; } }
+
+/* 總覽在最前面：總覽籤與「看細節」提示 */
+.chip-overview { font-weight: 700; }
+.overview li { cursor: pointer; grid-template-columns: 52px 1fr auto auto; }
+.ov-go { margin-left: auto; font-size: 12px; color: var(--gold); opacity: 0.55; white-space: nowrap; transition: opacity 0.2s; }
+.overview li:hover .ov-go { opacity: 1; }

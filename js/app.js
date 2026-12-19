@@ -768,7 +768,8 @@
     setStage("result");
     setHint("");
     S.seenParts = new Set();
-    showItem(0, { force: true });
+    // 先看總覽，有興趣的部位再點進去看細節
+    showItem(S.result.items.length, { force: true });
   }
 
   /**
@@ -1897,8 +1898,8 @@
       const VERDICT = { good: "有利", neutral: "中性", caution: "相書所忌" };
       const nav = `
         <div class="item-nav">
+          <button type="button" class="chip chip-overview ${idx === n ? "active" : ""}" data-i="${n}">總覽</button>
           ${items.map((it, i) => `<button type="button" class="chip ${i === idx ? "active" : ""} v-${it.verdict}" data-i="${i}">${it.name}</button>`).join("")}
-          <button type="button" class="chip ${idx === n ? "active" : ""}" data-i="${n}">總覽</button>
         </div>`;
       let body;
       if (idx < n) {
@@ -1926,12 +1927,12 @@
           </div>`;
       } else {
         body = `
-          <h2>${n} 項總覽</h2>
-          <p class="muted">點任一項可以回去看完整解說。</p>
+          <h2>你的面相總覽</h2>
+          <p class="muted">${n} 個部位的結論都在這裡。對哪一項有興趣，點它就能看完整解說、量測數據和古籍原文。</p>
           <ul class="overview">
-            ${items.map((it, i) => `<li data-i="${i}"><span class="ov-name">${it.name}</span><span class="ov-title">${it.title}</span><span class="v-text v-${it.verdict}">${VERDICT[it.verdict]}</span></li>`).join("")}
+            ${items.map((it, i) => `<li data-i="${i}"><span class="ov-name">${it.name}</span><span class="ov-title">${it.title}</span><span class="v-text v-${it.verdict}">${VERDICT[it.verdict]}</span><span class="ov-go">看細節 ›</span></li>`).join("")}
           </ul>
-          <p class="muted">全部看完了，下一步看流年：你在不同年紀分別走什麼運。</p>
+          <p class="muted">看完想看的部位後，下一步看流年：你在不同年紀分別走什麼運。</p>
           ${funCard()}
           <div class="btn-row">
             <button class="btn btn-link" id="btn-calib" type="button">校準數據（${loadCalib().length} 筆）</button>
@@ -1942,8 +1943,11 @@
         ${body}
         ${S.poseWarning ? `<p style="color:${COLOR.cinnabar};margin-top:16px">${S.poseWarning}</p>` : ""}
         <div class="btn-row" style="margin-top:20px">
-          <button class="btn btn-ghost" id="btn-prev" type="button" ${idx === 0 ? "disabled" : ""}>上一項</button>
-          <button class="btn btn-primary btn-small" id="btn-next" type="button">${idx === n ? "下一步：看流年" : idx === n - 1 ? "看總覽" : "下一項"}</button>
+          ${idx === n
+            ? `<button class="btn btn-primary btn-small" id="btn-next" type="button">下一步：看流年</button>`
+            : `<button class="btn btn-ghost" id="btn-overview" type="button">‹ 回總覽</button>
+               <button class="btn btn-ghost" id="btn-prev" type="button" ${idx === 0 ? "disabled" : ""}>上一項</button>
+               <button class="btn btn-primary btn-small" id="btn-next" type="button">${idx === n - 1 ? "回總覽" : "下一項"}</button>`}
         </div>
         <div class="btn-row">
           <button class="btn btn-link" id="btn-adjust" type="button">調整髮際線／基準點</button>
@@ -1952,7 +1956,8 @@
         <p class="muted" style="margin-top:16px">面相是前人的智慧，不是定數。這裡的解說是依傳統相法推算的參考方向。</p>`;
       panelEl.querySelectorAll("[data-i]").forEach((el) =>
         el.addEventListener("click", () => showItem(Number(el.dataset.i))));
-      $("btn-prev").addEventListener("click", () => showItem(idx - 1));
+      if ($("btn-prev")) $("btn-prev").addEventListener("click", () => showItem(idx - 1));
+      if ($("btn-overview")) $("btn-overview").addEventListener("click", () => showItem(n));
       $("btn-next").addEventListener("click", () => (idx === n
         ? playTransition({ char: "流", title: "流年", sub: "不同年紀，走臉上不同部位的運" }, beginLiunian)
         : showItem(idx + 1)));
