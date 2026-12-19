@@ -927,6 +927,10 @@
     const same = rows.filter((r) => r.b.short === r.a.short);
     const sb = sum(before), sa = sum(after);
     const VT = { good: "有利", neutral: "中性", caution: "相書所忌" };
+    // 變臉完最重要的下一步是看流年；看過流年的話，改成回到給方向
+    const seen = D.visited ? D.visited() : {};
+    const nextStep = seen.liunian ? "direction" : "liunian";
+    const nextLabel = seen.liunian ? "回到給你的方向" : "下一步：看流年";
     D.panel.innerHTML = `
       <div class="item-count">趣味時間・對照</div>
       <h2>想成為「${esc(st.wish || st.goal.short)}」的你</h2>
@@ -940,13 +944,15 @@
       </div>
       ${same.length ? `<div class="dir-block"><div class="label">沒變的</div><div class="text muted">${same.map((r) => r.name).join("、")}</div></div>` : ""}
       <div class="btn-row" style="margin-top:18px">
-        <button class="btn btn-primary btn-small" id="morph-save" type="button">儲存對照圖</button>
+        <button class="btn btn-primary btn-big" id="morph-liunian2" type="button">${nextLabel}</button>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-ghost" id="morph-save" type="button">儲存對照圖</button>
         <button class="btn btn-ghost" id="morph-edit" type="button">再改一下</button>
       </div>
       <div class="btn-row">
         <button class="btn btn-link" id="morph-rewish2" type="button">換個願望</button>
         <button class="btn btn-link" id="morph-back2" type="button">回解說總覽</button>
-        <button class="btn btn-link" id="morph-liunian2" type="button">看流年</button>
       </div>
       <p class="muted" style="margin-top:14px">純屬趣味。判讀是把改過的臉重新量一次、照同一套相書標準算出來的；照片改了，天生的骨相不會跟著改。</p>`;
     const $ = (id) => document.getElementById(id);
@@ -954,7 +960,7 @@
     $("morph-edit").addEventListener("click", () => { st.stepIdx = Math.min(st.stepIdx, st.steps.length - 1); renderEdit(); });
     $("morph-rewish2").addEventListener("click", () => { ed.reset(); renderAsk(); });
     $("morph-back2").addEventListener("click", D.toOverview);
-    $("morph-liunian2").addEventListener("click", () => D.toStep && D.toStep("liunian"));
+    $("morph-liunian2").addEventListener("click", () => D.toStep && D.toStep(nextStep));
     D.stagger(D.panel);
   }
 

@@ -122,11 +122,15 @@
     hintEl.classList.toggle("ok", !!ok);
   }
 
-  const STEP_ORDER = ["align", "scan", "hairline", "result", "liunian", "direction", "jiao", "morph"];
+  const STEP_ORDER = ["align", "scan", "hairline", "result", "liunian", "direction", "morph"];
   function setStage(stage) {
     S.stage = stage;
+    document.body.dataset.stage = stage;
+    (S.visited = S.visited || {})[stage] = true;
     const rail = document.getElementById("part-rail");
     if (rail && stage !== "result") rail.hidden = true;
+    const lnTrack = document.getElementById("ln-track");
+    if (lnTrack && stage !== "liunian") lnTrack.hidden = true;
     if (window.Sound) Sound.setMood(stage === "scan" ? "scan" : stage === "jiao" ? "jiao" : "calm");
     const idx = STEP_ORDER.indexOf(stage);
     document.querySelectorAll("#steps li").forEach((li) => {
@@ -138,14 +142,13 @@
   }
 
   // 解說之後的各段（流年、方向、擲筊、變臉）可以從上方步驟列直接跳過去，不必照順序走
-  const NAV_STEPS = ["result", "liunian", "direction", "jiao", "morph"];
+  const NAV_STEPS = ["result", "liunian", "direction", "morph"];
   function gotoStep(step) {
     if (!S.result || transitioning || (window.PartTrans && window.PartTrans.running) || step === S.stage) return;
     cancelAnimationFrame(S.raf);
     if (step === "result") { setStage("result"); showItem(S.result.items.length, { force: S.result.idx !== S.result.items.length }); }
     else if (step === "liunian") playTransition({ char: "流", title: "流年", sub: "不同年紀，走臉上不同部位的運" }, beginLiunian);
-    else if (step === "direction") playTransition({ char: "向", title: "給你的方向", sub: "優勢、問題，和可以怎麼做" }, beginDirection);
-    else if (step === "jiao") playTransition({ char: "筊", title: "擲筊", sub: "心裡想一個問題" }, beginJiao);
+    else if (step === "direction") playTransition({ char: "向", title: "給你的方向", sub: "要面對的問題，和可以怎麼做" }, beginDirection);
     else if (step === "morph" && window.Morph) window.Morph.begin();
   }
   document.querySelectorAll("#steps li").forEach((li) => li.addEventListener("click", () => {
@@ -1056,18 +1059,45 @@
   function beginLiunian() {
     setStage("liunian");
     setHint("");
-    if (!S.age) S.age = 25;
-    renderLiunianPanel();
     cancelAnimationFrame(S.raf);
-    S.animStart = performance.now();
     S.raf = requestAnimationFrame(liunianLoop);
+    if (!S.userAge) renderAgeAsk();
+    else startAging();
+  }
+
+  /** 流年畫面：上方小一點的臉（隨年紀變老、變年輕），下方是長長的時間軸（DOM，見 renderLnTrack） */
+  function lnFaceRect() {
+    const crop = S.aging ? S.aging.crop : window.Aging.cropOf(S.lm, S.hairY, canvas.width, canvas.height);
+    const W = canvas.width, H = canvas.height;
+    // 手機上時間軸放在畫面下方（不壓在照片上），臉可以用滿整張畫布
+    const narrow = window.matchMedia && window.matchMedia("(max-width: 860px)").matches;
+    const availH = H * (narrow ? 0.94 : 0.62), availW = W * 0.9;
+    const sc = Math.min(availW / crop.cw, availH / crop.ch);
+    const dw = crop.cw * sc, dh = crop.ch * sc;
+    return { crop, sc, dx: (W - dw) / 2, dy: H * 0.03 + (availH - dh) / 2, dw, dh };
   }
 
   function liunianLoop(now) {
-    drawBase();
-    const st = R.stageOf(S.age);
-    drawRegion(st.key, now);
     S.raf = requestAnimationFrame(liunianLoop);
+    const W = canvas.width, H = canvas.height;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = "#151210";
+    ctx.fillRect(0, 0, W, H);
+    const r = lnFaceRect();
+    ctx.save();
+    const rad = 18 * Math.max(1, W / 900);
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(r.dx, r.dy, r.dw, r.dh, rad) : ctx.rect(r.dx, r.dy, r.dw, r.dh);
+    ctx.clip();
+    if (S.aging) window.Aging.draw(ctx, S.aging, S.age, r.dx, r.dy, r.dw, r.dh);
+    else ctx.drawImage(S.snapshot, r.crop.x0, r.crop.y0, r.crop.cw, r.crop.ch, r.dx, r.dy, r.dw, r.dh);
+    ctx.restore();
+    if (!S.aging || !S.age) return;
+    // 該年紀走的部位：畫在縮小後的臉上
+    ctx.save();
+    ctx.setTransform(r.sc, 0, 0, r.sc, r.dx - r.crop.x0 * r.sc, r.dy - r.crop.y0 * r.sc);
+    drawRegion(R.stageOf(S.age).key, now);
+    ctx.restore();
   }
 
   /** 沿臉部中軸的位置換算：t = 從眉心往下的距離（負值在上方），dx = 橫向偏移 */
@@ -1149,30 +1179,94 @@
     }
   }
 
-  function renderLiunianPanel() {
-    const stages = S.result.stages;
-    const tl = stages.map((x) => `
-      <button type="button" class="tl-seg v-${x.verdict}" data-key="${x.key}" data-age="${x.from === 1 ? 7 : x.from + Math.min(5, Math.floor((x.to - x.from) / 2))}">
-        <span class="tl-label">${x.label}</span><span class="tl-age">${x.from}–${x.to === 99 ? "" : x.to}</span>
-      </button>`).join("");
+  /** 先問年齡：用來推算不同年紀的樣子，時間軸也從這個年紀開始 */
+  function renderAgeAsk() {
+    hideLnTrack();
     panelEl.innerHTML = `
       <h2>流年</h2>
-      <p class="muted">依傳統「百歲流年圖」，不同年紀走臉上不同部位的運。拖動滑桿看每個年紀。</p>
-      <div class="age-big"><span id="age-num">${S.age}</span> 歲</div>
-      <input type="range" id="age-range" min="1" max="99" value="${S.age}" class="age-range">
-      <div class="timeline">${tl}</div>
-      <div id="ln-info"></div>
-      <div class="btn-row" style="margin-top:20px">
-        <button class="btn btn-ghost" id="btn-back-result" type="button">回八項解說</button>
-        <button class="btn btn-primary btn-small" id="btn-to-dir" type="button">下一步：給方向</button>
+      <p class="muted">依傳統「百歲流年圖」，不同年紀走臉上不同部位的運。先告訴我你幾歲，拖動時間軸時，你的臉會跟著變老或變年輕。</p>
+      <div class="form-label">你今年幾歲？</div>
+      <div class="age-ask">
+        <input class="field" id="age-input" type="number" min="1" max="99" inputmode="numeric" placeholder="例如 22" value="${S.userAge || ""}">
+        <button class="btn btn-primary btn-small" id="btn-age-go" type="button">開始看流年</button>
       </div>`;
+    const input = $("age-input");
+    const go = () => {
+      const v = Math.round(Number(input.value));
+      if (!(v >= 1 && v <= 99)) { input.classList.add("shake"); setTimeout(() => input.classList.remove("shake"), 500); if (window.Sound) Sound.error(); return; }
+      if (window.Sound) Sound.click();
+      S.userAge = v;
+      startAging();
+    };
+    $("btn-age-go").addEventListener("click", go);
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) go(); });
+    setTimeout(() => input.focus(), 50);
+    stagger(panelEl);
+  }
+
+  async function startAging() {
+    const agingKey = `${S.userAge}|${Math.round(S.hairY)}`;
+    if (!S.aging || S.aging.key !== agingKey || S.aging.snapshot !== S.snapshot) {
+      S.aging = null;
+      panelEl.innerHTML = `
+        <h2>流年</h2>
+        <p class="muted">正在推算你不同年紀的樣子…</p>
+        <div class="progress"><div class="progress-bar" id="aging-bar"></div></div>`;
+      const set = await window.Aging.build({
+        snapshot: S.snapshot, lm: S.lm, hairY: S.hairY, W: canvas.width, H: canvas.height, age: S.userAge,
+        onProgress: (p) => { const bar = $("aging-bar"); if (bar) bar.style.width = `${Math.round(p * 100)}%`; },
+      });
+      if (S.stage !== "liunian") return;
+      set.snapshot = S.snapshot;
+      set.key = agingKey;
+      S.aging = set;
+      if (window.Sound) Sound.shimmer();
+    }
+    S.age = S.userAge;
+    renderLiunianPanel();
+  }
+
+  function hideLnTrack() { const t = $("ln-track"); if (t) t.hidden = true; }
+
+  /** 照片下方的長時間軸：六段流年依判讀上色，拖曳把手換年紀 */
+  function renderLnTrack() {
+    const track = $("ln-track");
+    if (!track) return;
+    const stages = S.result.stages;
+    const pct = (age) => ((age - 1) / 98) * 100;
+    const segs = stages.map((x) => {
+      const from = x.from, to = x.to === 99 ? 99 : x.to;
+      return `<div class="ln-seg v-${x.verdict}" data-key="${x.key}" style="left:${pct(from)}%;width:${pct(to) - pct(from)}%">
+        <span class="ln-seg-label">${x.label}</span><span class="ln-seg-age">${from}–${x.to === 99 ? "" : x.to}</span></div>`;
+    }).join("");
+    const ticks = [10, 20, 30, 40, 50, 60, 70, 80, 90].map((a) => `<span class="ln-tick" style="left:${pct(a)}%">${a}</span>`).join("");
+    track.innerHTML = `
+      <div class="ln-segs">${segs}</div>
+      <div class="ln-ticks">${ticks}</div>
+      <div class="ln-now" style="left:${pct(S.userAge)}%"><span>現在 ${S.userAge}</span></div>
+      <div class="ln-bubble" id="ln-bubble">${S.age} 歲</div>
+      <input type="range" class="ln-range" id="age-range" min="1" max="99" value="${S.age}" aria-label="年紀">`;
+    track.hidden = false;
     const range = $("age-range");
     range.addEventListener("input", () => setAge(Number(range.value)));
-    panelEl.querySelectorAll("[data-age]").forEach((el) =>
-      el.addEventListener("click", () => setAge(Number(el.dataset.age))));
-    $("btn-back-result").addEventListener("click", () => { setStage("result"); showItem(S.result.items.length); });
+  }
+
+  function renderLiunianPanel() {
+    panelEl.innerHTML = `
+      <h2>流年</h2>
+      <p class="muted">拖動照片下方的時間軸，看你在每個年紀走臉上哪個部位的運，臉也會跟著變老或變年輕。</p>
+      <div class="age-big"><span id="age-num">${S.age}</span> 歲</div>
+      <button class="btn btn-link" id="btn-age-edit" type="button">改年齡（現在 ${S.userAge} 歲）</button>
+      <div id="ln-info"></div>
+      <div class="btn-row" style="margin-top:20px">
+        <button class="btn btn-ghost" id="btn-back-result" type="button">回解說總覽</button>
+        <button class="btn btn-primary btn-small" id="btn-to-dir" type="button">下一步：給方向</button>
+      </div>`;
+    $("btn-age-edit").addEventListener("click", renderAgeAsk);
+    $("btn-back-result").addEventListener("click", () => gotoStep("result"));
     $("btn-to-dir").addEventListener("click", () =>
-      playTransition({ char: "向", title: "給你的方向", sub: "優勢、問題，和可以怎麼做" }, beginDirection));
+      playTransition({ char: "向", title: "給你的方向", sub: "要面對的問題，和可以怎麼做" }, beginDirection));
+    renderLnTrack();
     S.lnKey = null;
     setAge(S.age);
     stagger(panelEl);
@@ -1183,7 +1277,9 @@
     S.age = age;
     $("age-num").textContent = age;
     const range = $("age-range");
-    if (Number(range.value) !== age) range.value = age;
+    if (range && Number(range.value) !== age) range.value = age;
+    const bubble = $("ln-bubble");
+    if (bubble) { bubble.textContent = `${age} 歲`; bubble.style.left = `${((age - 1) / 98) * 100}%`; }
     const st = R.stageOf(age);
     if (st.key === S.lnKey) return;
     if (S.lnKey && window.Sound) {
@@ -1191,20 +1287,20 @@
       Sound.chord(v === "unknown" ? "neutral" : v);
     }
     S.lnKey = st.key;
-    panelEl.querySelectorAll(".tl-seg").forEach((el) => el.classList.toggle("active", el.dataset.key === st.key));
+    document.querySelectorAll(".ln-seg").forEach((el) => el.classList.toggle("active", el.dataset.key === st.key));
     const ev = S.result.stages.find((x) => x.key === st.key);
     $("ln-info").innerHTML = `
       <div class="chain" style="margin-top:20px">
+        <div class="chain-step key">
+          <div class="label">運勢・<span class="v-text v-${ev.verdict}">${ev.label}</span></div>
+          ${ev.why ? `<div class="text mk">${markText(ev.why)}</div>` : ""}
+          <div class="text mk" style="margin-top:6px">${markText(ev.reading)}</div>
+        </div>
         <div class="chain-step">
           <div class="label">部位</div>
           <div class="text">${ev.from}–${ev.to === 99 ? "" : ev.to} 歲走<b>${ev.name}</b>運</div>
           <div class="source">${ev.points}</div>
           ${ev.src && ev.src[0] ? `<div class="quote">「${ev.src[0].text}」<span class="cite">${window.Sources.cite(ev.src[0])}</span></div>` : ""}
-        </div>
-        <div class="chain-step key">
-          <div class="label">運勢・<span class="v-text v-${ev.verdict}">${ev.label}</span></div>
-          ${ev.why ? `<div class="text mk">${markText(ev.why)}</div>` : ""}
-          <div class="text mk" style="margin-top:6px">${markText(ev.reading)}</div>
         </div>
       </div>`;
     stagger($("ln-info"));
@@ -1229,35 +1325,30 @@
     if (window.Sound) Sound.shimmer();
     const d = S.result.dir;
     const li = (arr) => arr.map((x) => `<li>${x}</li>`).join("");
-    const stageTxt = (arr) => arr.map((s) => `${s.from}–${s.to === 99 ? "" : s.to} 歲（${s.name}）`).join("、");
     panelEl.innerHTML = `
       <h2>給你的方向</h2>
-      <p class="dir-summary">${d.summary}</p>
-      ${d.best.length ? `<p><span class="v-text v-good">最旺</span>　${stageTxt(d.best)}</p>` : ""}
-      ${d.worst.length ? `<p><span class="v-text v-caution">最弱</span>　${stageTxt(d.worst)}</p>` : ""}
-      <div class="dir-block">
-        <div class="label">你的優勢</div>
-        <ul class="dir-list good">${li(d.strengths)}</ul>
-      </div>
       <div class="dir-block">
         <div class="label">相書說你要面對的問題</div>
-        <ul class="dir-list caution">${li(d.challenges)}</ul>
+        ${d.challenges.length ? `<ul class="dir-list caution">${li(d.challenges)}</ul>` : `<p class="muted">十個部位裡沒有相書所忌的項目。</p>`}
       </div>
       <div class="dir-block">
         <div class="label">可以怎麼做</div>
-        <ul class="dir-list">${d.advice.map((a) => `<li><b>${a.name}</b>　${a.text}</li>`).join("")}</ul>
+        ${d.advice.length ? `<ul class="dir-list">${d.advice.map((a) => `<li><b>${a.name}</b>　${a.text}</li>`).join("")}</ul>` : ""}
+        ${window.Morph ? `<button class="morph-cta" id="btn-to-morph" type="button">
+            <span class="morph-cta-kicker">趣味時間</span>
+            <span class="morph-cta-title">變臉：變成你想成為的人</span>
+            <span class="morph-cta-sub">照相書的標準一步步改五官，最後兩張臉並排對照</span>
+          </button>` : ""}
       </div>
       <div class="btn-row" style="margin-top:20px">
         <button class="btn btn-ghost" id="btn-back-ln" type="button">回流年</button>
-        <button class="btn btn-primary btn-small" id="btn-to-jiao" type="button">下一步：擲筊</button>
         <button class="btn btn-ghost" id="btn-save1" type="button">儲存相圖</button>
       </div>
       <div class="btn-row"><button class="btn btn-link" id="btn-again2" type="button">重新測量</button></div>
-      <p class="muted" style="margin-top:16px">以上全部依傳統相書的說法推算，好的壞的都照實說。面相是前人的經驗，不是定數，就像廟裡擲筊，不保證 100% 準確。</p>`;
-    $("btn-back-ln").addEventListener("click", beginLiunian);
+      <p class="muted" style="margin-top:16px">以上全部依傳統相書的說法推算，好的壞的都照實說。面相是前人的經驗，不是定數。</p>`;
+    $("btn-back-ln").addEventListener("click", () => gotoStep("liunian"));
     $("btn-save1").addEventListener("click", saveChart);
-    $("btn-to-jiao").addEventListener("click", () =>
-      playTransition({ char: "筊", title: "擲筊", sub: "心裡想一個問題" }, beginJiao));
+    if ($("btn-to-morph")) $("btn-to-morph").addEventListener("click", () => { cancelAnimationFrame(S.raf); window.Morph.begin(); });
     stagger(panelEl);
     $("btn-again2").addEventListener("click", restart);
   }
@@ -1851,7 +1942,7 @@
         <div class="fun-kicker">趣味時間</div>
         <div class="fun-title">想成為什麼樣的人？</div>
         <p>說出你的願望，照相書的標準一步步改你的五官，最後兩張臉並排對照。</p>
-        <button class="btn btn-primary btn-small" id="btn-fun" type="button">來變臉</button>
+        <button class="btn btn-ghost" id="btn-fun" type="button">來變臉</button>
       </div>`;
   }
   function bindFun() {
@@ -1863,6 +1954,7 @@
       canvas, ctx, panel: panelEl, S, setStage, setHint, playTransition, stagger,
       toOverview: () => { setStage("result"); showItem(S.result.items.length); },
       toStep: (step) => gotoStep(step),
+      visited: () => S.visited || {},
     });
   }
 
