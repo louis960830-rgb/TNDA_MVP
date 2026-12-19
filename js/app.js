@@ -125,6 +125,8 @@
   const STEP_ORDER = ["align", "scan", "hairline", "result", "liunian", "direction", "jiao", "morph"];
   function setStage(stage) {
     S.stage = stage;
+    const rail = document.getElementById("part-rail");
+    if (rail && stage !== "result") rail.hidden = true;
     if (window.Sound) Sound.setMood(stage === "scan" ? "scan" : stage === "jiao" ? "jiao" : "calm");
     const idx = STEP_ORDER.indexOf(stage);
     document.querySelectorAll("#steps li").forEach((li) => {
@@ -1864,6 +1866,36 @@
     });
   }
 
+  // ---------- 照片右緣的部位快捷列：平常只顯示小圖示，滑鼠移上去展開成名稱 ----------
+  const PART_ICON = {
+    overview: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+    santing: '<ellipse cx="12" cy="12" rx="7" ry="9"/><path d="M4 9h16M4 15h16"/>',
+    shape: '<path d="M12 3c4.5 0 7 3.2 7 8 0 5.5-3.5 10-7 10s-7-4.5-7-10c0-4.8 2.5-8 7-8z"/>',
+    yintang: '<path d="M3 10c2-2 4.5-2 6.5-.5M21 10c-2-2-4.5-2-6.5-.5"/><circle cx="12" cy="10.5" r="1.7" fill="currentColor"/>',
+    brow: '<path d="M3 15c4-5.5 12-6.5 18-2" stroke-width="2.4"/>',
+    eyes: '<path d="M2.5 12c3-4.5 6-6 9.5-6s6.5 1.5 9.5 6c-3 4.5-6 6-9.5 6s-6.5-1.5-9.5-6z"/><circle cx="12" cy="12" r="2.6"/>',
+    nose: '<path d="M12 3v10.5c-2.5.2-4.5 1.6-4.5 3.3 0 1.7 1.7 2.7 3 2.2M12 13.5c2.5.2 4.5 1.6 4.5 3.3 0 1.7-1.7 2.7-3 2.2"/>',
+    philtrum: '<path d="M8 4c1.5 1 2.5 1.2 4 1.2S14.5 5 16 4"/><path d="M10.5 7v8M13.5 7v8"/><path d="M6 18.5c3-1.5 9-1.5 12 0"/>',
+    mouth: '<path d="M3 12c3 3.5 6 5 9 5s6-1.5 9-5"/><path d="M3 12c3-1 6-1.5 9-1.5s6 .5 9 1.5"/>',
+    lips: '<path d="M3 12c2.5-3 5-4 6.5-3.2.9.4 1.7.6 2.5.6s1.6-.2 2.5-.6C16 8 18.5 9 21 12c-2.5 4-5.5 6-9 6s-6.5-2-9-6z"/><path d="M3 12h18"/>',
+    chin: '<path d="M4 4c0 7 3.5 16 8 16s8-9 8-16"/><path d="M9 17.5c1.8 1 4.2 1 6 0"/>',
+  };
+  function renderPartRail() {
+    const rail = $("part-rail");
+    if (!rail) return;
+    if (S.stage !== "result" || !S.result) { rail.hidden = true; return; }
+    const { items, idx } = S.result;
+    const n = items.length;
+    const btn = (i, key, name, verdict) => `
+      <button type="button" class="rail-btn ${i === idx ? "active" : ""} ${verdict ? "v-" + verdict : ""}" data-i="${i}" title="${name}">
+        <span class="rail-name">${name}</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true">${PART_ICON[key] || PART_ICON.overview}</svg>
+      </button>`;
+    rail.innerHTML = btn(n, "overview", "總覽", "") + items.map((it, i) => btn(i, it.key, it.name, it.verdict)).join("");
+    rail.hidden = false;
+    rail.querySelectorAll("[data-i]").forEach((b) => b.addEventListener("click", () => showItem(Number(b.dataset.i))));
+  }
+
   // ---------- 右側面板 ----------
   function renderPanel(stage) {
     if (stage === "align") {
@@ -1978,6 +2010,7 @@
       if ($("btn-calib")) $("btn-calib").addEventListener("click", renderCalibPanel);
       bindFun();
       if (idx < n) initBook(items[idx].sources);
+      renderPartRail();
     }
     stagger(panelEl);
   }

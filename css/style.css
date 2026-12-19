@@ -1096,4 +1096,77 @@ html.flame-cursor textarea { cursor: text !important; }
 }
 .back-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 /* 白話重點放大，其餘維持原本大小 */
-.mk .mk-k { font-size: 1.14em; font-weight: 600; }
+.mk .mk-k { font-size: 1.3em; font-weight: 600; line-height: 1.7; }
+
+/* 照片右緣的部位快捷列 */
+.part-rail {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  z-index: 2;
+}
+.rail-btn {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  height: 38px;
+  padding: 0 8px;
+  border-radius: 19px;
+  border: 1px solid rgba(201, 169, 97, 0.28);
+  background: rgba(15, 13, 11, 0.72);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  color: var(--paper);
+  font: inherit;
+  cursor: pointer;
+  transition: background 0.25s, border-color 0.25s, transform 0.25s, box-shadow 0.25s;
+}
+.rail-btn svg {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.rail-name {
+  max-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 14px;
+  letter-spacing: 0.12em;
+  opacity: 0;
+  transition: max-width 0.3s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.2s, margin 0.3s;
+}
+.rail-btn:hover, .rail-btn:focus-visible {
+  border-color: var(--gold);
+  background: rgba(30, 24, 18, 0.92);
+  transform: scale(1.06);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+.rail-btn:hover .rail-name, .rail-btn:focus-visible .rail-name { max-width: 6em; opacity: 1; margin-right: 8px; }
+.rail-btn.active { color: #1a140e; background: var(--gold); border-color: var(--gold); }
+.rail-btn.v-good::after, .rail-btn.v-caution::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.rail-btn.v-good::after { background: #8fb3a8; }
+.rail-btn.v-caution::after { background: var(--cinnabar); }
+@media (max-width: 860px) {
+  .part-rail { right: 6px; gap: 4px; }
+  .rail-btn { height: 32px; padding: 0 5px; }
+  .rail-btn svg { width: 19px; height: 19px; }
+}
