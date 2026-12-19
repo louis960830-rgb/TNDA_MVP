@@ -1085,3 +1085,15 @@ html.flame-cursor textarea { cursor: text !important; }
 .overview li { cursor: pointer; grid-template-columns: 52px 1fr auto auto; }
 .ov-go { margin-left: auto; font-size: 12px; color: var(--gold); opacity: 0.55; white-space: nowrap; transition: opacity 0.2s; }
 .overview li:hover .ov-go { opacity: 1; }
+
+/* 上方步驟列：解說之後的段落可以直接點過去 */
+.steps li.nav-ok { cursor: pointer; transition: color 0.2s, border-color 0.2s; }
+.steps li.nav-ok:hover { color: var(--gold); border-color: var(--gold-dim); }
+/* 部位頁上方的回總覽 */
+.back-link {
+  font: inherit; font-size: 13px; letter-spacing: 0.1em; color: var(--gold);
+  background: none; border: none; padding: 0 0 14px; cursor: pointer;
+}
+.back-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+/* 白話重點放大，其餘維持原本大小 */
+.mk .mk-k { font-size: 1.14em; font-weight: 600; }

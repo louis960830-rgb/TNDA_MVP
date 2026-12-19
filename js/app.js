@@ -131,8 +131,24 @@
       const i = STEP_ORDER.indexOf(li.dataset.step);
       li.classList.toggle("active", i === idx);
       li.classList.toggle("done", i < idx);
+      li.classList.toggle("nav-ok", !!S.result && NAV_STEPS.includes(li.dataset.step) && i !== idx);
     });
   }
+
+  // 解說之後的各段（流年、方向、擲筊、變臉）可以從上方步驟列直接跳過去，不必照順序走
+  const NAV_STEPS = ["result", "liunian", "direction", "jiao", "morph"];
+  function gotoStep(step) {
+    if (!S.result || transitioning || (window.PartTrans && window.PartTrans.running) || step === S.stage) return;
+    cancelAnimationFrame(S.raf);
+    if (step === "result") { setStage("result"); showItem(S.result.items.length, { force: S.result.idx !== S.result.items.length }); }
+    else if (step === "liunian") playTransition({ char: "流", title: "流年", sub: "不同年紀，走臉上不同部位的運" }, beginLiunian);
+    else if (step === "direction") playTransition({ char: "向", title: "給你的方向", sub: "優勢、問題，和可以怎麼做" }, beginDirection);
+    else if (step === "jiao") playTransition({ char: "筊", title: "擲筊", sub: "心裡想一個問題" }, beginJiao);
+    else if (step === "morph" && window.Morph) window.Morph.begin();
+  }
+  document.querySelectorAll("#steps li").forEach((li) => li.addEventListener("click", () => {
+    if (li.classList.contains("nav-ok")) { if (window.Sound) Sound.click(); gotoStep(li.dataset.step); }
+  }));
 
   function sizeCanvas(w, h) {
     if (canvas.width !== w || canvas.height !== h) {
@@ -1341,7 +1357,7 @@
     return sents.map((s0) => {
       const t = s0.trim();
       let m;
-      if ((m = t.match(/^(照原文直說|照原文)：([\s\S]*)$/))) return `<span class="mk-k"><span class="mk-tag">白話</span>${inline(m[2])}</span>`;
+      if ((m = t.match(/^(照原文直說|照原文)：([\s\S]*)$/))) return `<span class="mk-k">${inline(m[2])}</span>`;
       if ((m = t.match(/^(加分|扣分)：([\s\S]*)$/))) return `<span class="mk-k"><span class="mk-tag ${m[1] === "加分" ? "plus" : "minus"}">${m[1]}</span>${inline(m[2])}</span>`;
       if (t.includes("「")) {
         // 引文之後若還有自己的白話結論，那一段另外標成重點
@@ -1844,6 +1860,7 @@
     window.Morph.mount({
       canvas, ctx, panel: panelEl, S, setStage, setHint, playTransition, stagger,
       toOverview: () => { setStage("result"); showItem(S.result.items.length); },
+      toStep: (step) => gotoStep(step),
     });
   }
 
@@ -1896,11 +1913,8 @@
       const { items, idx } = S.result;
       const n = items.length;
       const VERDICT = { good: "有利", neutral: "中性", caution: "相書所忌" };
-      const nav = `
-        <div class="item-nav">
-          <button type="button" class="chip chip-overview ${idx === n ? "active" : ""}" data-i="${n}">總覽</button>
-          ${items.map((it, i) => `<button type="button" class="chip ${i === idx ? "active" : ""} v-${it.verdict}" data-i="${i}">${it.name}</button>`).join("")}
-        </div>`;
+      // 不放部位標籤列：從總覽點進部位，看完再回總覽
+      const nav = idx < n ? `<button type="button" class="back-link" id="btn-back-top">‹ 回總覽</button>` : "";
       let body;
       if (idx < n) {
         const it = items[idx];
@@ -1909,6 +1923,12 @@
           <h2>${it.name}・${it.title}</h2>
           <p class="muted">${it.define}</p>
           <div class="chain">
+            <div class="chain-step key">
+              <div class="label">解說</div>
+              ${MARK_LEGEND}
+              <div class="text mk">${markText(it.reading)}</div>
+              ${it.extra ? `<div class="text mk" style="margin-top:8px">${markText(it.extra)}</div>` : ""}
+            </div>
             <div class="chain-step">
               <div class="label">量測值</div>
               <div class="ratio">${it.big}</div>
@@ -1917,12 +1937,6 @@
             </div>
             <div class="chain-step">
               ${bookHTML(it.sources)}
-            </div>
-            <div class="chain-step key">
-              <div class="label">解說</div>
-              ${MARK_LEGEND}
-              <div class="text mk">${markText(it.reading)}</div>
-              ${it.extra ? `<div class="text mk" style="margin-top:8px">${markText(it.extra)}</div>` : ""}
             </div>
           </div>`;
       } else {
@@ -1945,9 +1959,7 @@
         <div class="btn-row" style="margin-top:20px">
           ${idx === n
             ? `<button class="btn btn-primary btn-small" id="btn-next" type="button">下一步：看流年</button>`
-            : `<button class="btn btn-ghost" id="btn-overview" type="button">‹ 回總覽</button>
-               <button class="btn btn-ghost" id="btn-prev" type="button" ${idx === 0 ? "disabled" : ""}>上一項</button>
-               <button class="btn btn-primary btn-small" id="btn-next" type="button">${idx === n - 1 ? "回總覽" : "下一項"}</button>`}
+            : `<button class="btn btn-primary btn-small" id="btn-overview" type="button">‹ 回總覽</button>`}
         </div>
         <div class="btn-row">
           <button class="btn btn-link" id="btn-adjust" type="button">調整髮際線／基準點</button>
@@ -1958,9 +1970,9 @@
         el.addEventListener("click", () => showItem(Number(el.dataset.i))));
       if ($("btn-prev")) $("btn-prev").addEventListener("click", () => showItem(idx - 1));
       if ($("btn-overview")) $("btn-overview").addEventListener("click", () => showItem(n));
-      $("btn-next").addEventListener("click", () => (idx === n
-        ? playTransition({ char: "流", title: "流年", sub: "不同年紀，走臉上不同部位的運" }, beginLiunian)
-        : showItem(idx + 1)));
+      if ($("btn-next")) $("btn-next").addEventListener("click", () =>
+        playTransition({ char: "流", title: "流年", sub: "不同年紀，走臉上不同部位的運" }, beginLiunian));
+      if ($("btn-back-top")) $("btn-back-top").addEventListener("click", () => showItem(n));
       $("btn-adjust").addEventListener("click", () => { cancelAnimationFrame(S.raf); S.adjust = true; beginHairline(); });
       $("btn-again").addEventListener("click", restart);
       if ($("btn-calib")) $("btn-calib").addEventListener("click", renderCalibPanel);

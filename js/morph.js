@@ -720,6 +720,7 @@
       <div class="btn-row" style="margin-top:20px">
         <button class="btn btn-primary btn-small" id="morph-go" type="button">開始變臉</button>
         <button class="btn btn-ghost" id="morph-back" type="button">回解說</button>
+        <button class="btn btn-ghost" id="morph-liunian" type="button">看流年</button>
       </div>
       <p class="muted" style="margin-top:14px">純屬趣味。照片改了，天生的骨相不會跟著改；這只是讓你看看相書理想中的樣子。</p>`;
     const input = document.getElementById("morph-wish");
@@ -738,6 +739,7 @@
       startGoal(g, null);
     }));
     document.getElementById("morph-back").addEventListener("click", D.toOverview);
+    document.getElementById("morph-liunian").addEventListener("click", () => D.toStep && D.toStep("liunian"));
     D.stagger(D.panel);
     setTimeout(() => input.focus(), 50);
   }
@@ -944,6 +946,7 @@
       <div class="btn-row">
         <button class="btn btn-link" id="morph-rewish2" type="button">換個願望</button>
         <button class="btn btn-link" id="morph-back2" type="button">回解說總覽</button>
+        <button class="btn btn-link" id="morph-liunian2" type="button">看流年</button>
       </div>
       <p class="muted" style="margin-top:14px">純屬趣味。判讀是把改過的臉重新量一次、照同一套相書標準算出來的；照片改了，天生的骨相不會跟著改。</p>`;
     const $ = (id) => document.getElementById(id);
@@ -951,6 +954,7 @@
     $("morph-edit").addEventListener("click", () => { st.stepIdx = Math.min(st.stepIdx, st.steps.length - 1); renderEdit(); });
     $("morph-rewish2").addEventListener("click", () => { ed.reset(); renderAsk(); });
     $("morph-back2").addEventListener("click", D.toOverview);
+    $("morph-liunian2").addEventListener("click", () => D.toStep && D.toStep("liunian"));
     D.stagger(D.panel);
   }
 
