@@ -213,6 +213,7 @@
     await assetsReady;
     S.vision = await import(`${ASSETS.mpBase}/vision_bundle.mjs`);
     const fileset = await S.vision.FilesetResolver.forVisionTasks(`${ASSETS.mpBase}/wasm`);
+    S.fileset = fileset;
     const opts = (delegate) => ({
       baseOptions: { modelAssetPath: ASSETS.model, delegate },
       runningMode: "VIDEO",
@@ -226,6 +227,46 @@
       S.landmarker = await S.vision.FaceLandmarker.createFromOptions(fileset, opts("CPU"));
     }
     S.runningMode = "VIDEO";
+  }
+
+  // ---------- 影像分割：找出頭髮、臉部皮膚、身體皮膚（流年變老用） ----------
+  // selfie_multiclass：0 背景、1 頭髮、2 身體皮膚、3 臉部皮膚、4 衣服、5 其他（耳機、帽子、眼鏡等配件）
+  const SEG_URL = "https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite";
+  let segPromise = null;
+  function loadSegmenter() {
+    if (!S.vision || !S.vision.ImageSegmenter || !S.fileset) return Promise.reject(new Error("no vision"));
+    if (!segPromise) {
+      const opts = (delegate) => ({
+        baseOptions: { modelAssetPath: ASSETS.local ? new URL("vendor/mediapipe/selfie_multiclass_256x256.tflite", location.href).href : SEG_URL, delegate },
+        runningMode: "IMAGE",
+        outputCategoryMask: false,
+        outputConfidenceMasks: true,
+      });
+      segPromise = S.vision.ImageSegmenter.createFromOptions(S.fileset, opts("CPU"))
+        .catch(() => S.vision.ImageSegmenter.createFromOptions(S.fileset, { ...opts("CPU"), baseOptions: { modelAssetPath: SEG_URL, delegate: "CPU" } }))
+        .catch((e) => { segPromise = null; throw e; });
+    }
+    return segPromise;
+  }
+  /** 分割目前的照片，回傳 { w, h, hair, face, body }（0–1 信心值）；失敗回傳 null */
+  async function segmentSnapshot() {
+    if (window.__debugSegData) return window.__debugSegData;
+    try {
+      const seg = await Promise.race([loadSegmenter(), new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 25000))]);
+      let out = null;
+      const grab = (res) => {
+        const ms = res && res.confidenceMasks;
+        if (!ms || ms.length < 4) return;
+        const get = (k) => new Float32Array(ms[k].getAsFloat32Array());
+        out = { w: ms[1].width, h: ms[1].height, hair: get(1), body: get(2), face: get(3) };
+      };
+      const r = seg.segment(S.snapshot, grab);
+      if (!out && r) { grab(r); if (r.close) r.close(); }
+      return out;
+    } catch (e) {
+      console.warn("影像分割失敗，改用顏色判斷頭髮", e);
+      return null;
+    }
   }
 
   async function ensureMode(mode) {
@@ -780,6 +821,7 @@
 
   // ---------- 解說 ----------
   function beginResult() {
+    loadSegmenter().catch(() => {});   // 先在背景下載，進流年時就不用等
     const metrics = M.measureAll(S.lm, canvas.width, canvas.height, S.hairY);
     const cls = M.classifySanting(metrics.santing, R.THRESH.santingEven);
     const items = R.evaluateAll(metrics, cls);
@@ -1210,10 +1252,13 @@
       S.aging = null;
       panelEl.innerHTML = `
         <h2>流年</h2>
-        <p class="muted">正在推算你不同年紀的樣子…</p>
+        <p class="muted" id="aging-msg">正在找出你的頭髮與皮膚…</p>
         <div class="progress"><div class="progress-bar" id="aging-bar"></div></div>`;
+      if (S.segFor !== S.snapshot) { S.seg = await segmentSnapshot(); S.segFor = S.snapshot; }
+      if (S.stage !== "liunian") return;
+      if ($("aging-msg")) $("aging-msg").textContent = "正在推算你不同年紀的樣子（白髮、皺紋、臉型）…";
       const set = await window.Aging.build({
-        snapshot: S.snapshot, lm: S.lm, hairY: S.hairY, W: canvas.width, H: canvas.height, age: S.userAge,
+        snapshot: S.snapshot, lm: S.lm, hairY: S.hairY, W: canvas.width, H: canvas.height, age: S.userAge, seg: S.seg,
         onProgress: (p) => { const bar = $("aging-bar"); if (bar) bar.style.width = `${Math.round(p * 100)}%`; },
       });
       if (S.stage !== "liunian") return;
@@ -2138,6 +2183,7 @@
       freeze(snapshot, lm, "");
     };
     window.__debugResult = () => beginResult();
+    window.__debugAging = () => S.aging && S.aging.frames.map((f) => ({ age: f.age, url: f.canvas.toDataURL("image/png") }));
     window.__debugTess = (conns) => { S.vision = { FaceLandmarker: { FACE_LANDMARKS_TESSELATION: conns } }; };
     // 模擬對準／掃描畫面的網格（沒有鏡頭時看樣子用）
     window.__debugCam = (img, lm, mode, progress = 0.5) => {
