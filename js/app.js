@@ -123,11 +123,11 @@
   }
 
   const STEP_ORDER = ["align", "scan", "hairline", "result", "liunian", "direction", "morph"];
-  const PAPER_STAGES = new Set(["intro", "align", "scan", "hairline", "result"]);
+  const PAPER_STAGES = new Set(["intro", "align", "scan", "hairline", "result", "liunian", "direction", "jiao", "morph"]);
   function setStage(stage) {
     S.stage = stage;
     document.body.dataset.stage = stage;
-    // 紙本版型：先套在封面到解說；流年、方向、變臉之後再換
+    // 紙本版型：全站
     document.body.classList.toggle("paper", PAPER_STAGES.has(stage));
     (S.visited = S.visited || {})[stage] = true;
     const rail = document.getElementById("part-rail");
@@ -281,7 +281,8 @@
 
   // ---------- 開場：封面的 3D 臉（js/face3d.js） ----------
   const face3d = window.Face3D ? window.Face3D.create($("face3d"), {
-    mono: true,
+    style: "ink",
+    onFrame: () => window.__coverAnno && window.__coverAnno(),
     onExpression: (labels) => {
       const st = $("face3d-status");
       if (!st || !(coverLive || location.hash === "#debug")) return;
@@ -1127,11 +1128,11 @@
     S.raf = requestAnimationFrame(liunianLoop);
     const W = canvas.width, H = canvas.height;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = "#151210";
+    ctx.fillStyle = "#e9e4d8";   // 紙色底：臉像印在紙上
     ctx.fillRect(0, 0, W, H);
     const r = lnFaceRect();
     ctx.save();
-    const rad = 18 * Math.max(1, W / 900);
+    const rad = 0;
     ctx.beginPath();
     ctx.roundRect ? ctx.roundRect(r.dx, r.dy, r.dw, r.dh, rad) : ctx.rect(r.dx, r.dy, r.dw, r.dh);
     ctx.clip();
@@ -2289,6 +2290,123 @@
       requestAnimationFrame(tick);
     }
     play();
+  })();
+
+  // ---------- 封面：臉上的標註線、往下捲時臉移到右欄並亮出對應部位 ----------
+  (function coverFace() {
+    if (!face3d) return;
+    const svg = $("cv-anno"), wrap = $("face3d-wrap");
+    const NS = "http://www.w3.org/2000/svg";
+    const AXIS = [10, 151, 9, 8, 168, 6, 197, 195, 5, 4, 1, 2, 164, 0, 17, 18, 200, 199, 175, 152];
+    const OVAL_IDS = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109];
+    const LIPS_O = [61, 185, 40, 39, 37, 0, 267, 269, 270, 409, 291, 375, 321, 405, 314, 17, 84, 181, 91, 146];
+    const LIPS_I = [78, 191, 80, 81, 82, 13, 312, 311, 310, 415, 308, 324, 318, 402, 317, 14, 87, 178, 88, 95];
+    const PART = {
+      santing: { ids: AXIS, anchor: 151, name: "三停", sub: "上停・中停・下停" },
+      shape: { ids: OVAL_IDS, anchor: 454, name: "臉型", sub: "五行形相" },
+      yintang: { ids: [9, 8, 168, 107, 336, 55, 285, 151, 108, 337, 65, 295], anchor: 9, name: "印堂", sub: "命宮" },
+      brow: { ids: [70, 63, 105, 66, 107, 55, 65, 52, 53, 46, 300, 293, 334, 296, 336, 285, 295, 282, 283, 276], anchor: 334, name: "眉", sub: "兄弟宮" },
+      eyes: { ids: [33, 246, 161, 160, 159, 158, 157, 173, 133, 155, 154, 153, 145, 144, 163, 7, 263, 466, 388, 387, 386, 385, 384, 398, 362, 382, 381, 380, 374, 373, 390, 249], anchor: 263, name: "眼", sub: "監察官" },
+      nose: { ids: [168, 6, 197, 195, 5, 4, 1, 19, 94, 2, 98, 97, 326, 327, 129, 358, 49, 279, 48, 278, 64, 294, 219, 439, 45, 275, 220, 440], anchor: 4, name: "鼻", sub: "財帛宮" },
+      philtrum: { ids: [2, 164, 0, 11, 12, 165, 391, 167, 393, 37, 267, 94], anchor: 164, name: "人中", sub: "鼻底到上唇" },
+      mouth: { ids: LIPS_O, anchor: 291, name: "嘴", sub: "出納官" },
+      lips: { ids: LIPS_O.concat(LIPS_I), anchor: 17, name: "唇", sub: "上下唇厚薄" },
+      chin: { ids: [152, 148, 176, 149, 150, 136, 172, 377, 400, 378, 379, 365, 397, 175, 199, 200, 18, 171, 396], anchor: 152, name: "下巴", sub: "地閣・北嶽" },
+    };
+    const HERO = ["yintang", "brow", "nose", "chin"];
+    let mode = "hero", active = null;
+
+    const el = (tag, attrs, parent) => {
+      const e = document.createElementNS(NS, tag);
+      for (const k in attrs) e.setAttribute(k, attrs[k]);
+      parent && parent.appendChild(e);
+      return e;
+    };
+    // 每個標註：點、折線、編號、名稱、說明
+    const notes = {};
+    Object.keys(PART).forEach((key, i) => {
+      const g = el("g", { opacity: 0 }, svg);
+      const pl = el("polyline", {}, g);
+      const c = el("circle", { r: 3.5 }, g);
+      const no = el("text", { class: "a-no" }, g);
+      const nm = el("text", { class: "a-name" }, g);
+      const sb = el("text", { class: "a-sub" }, g);
+      no.textContent = String(i + 1).padStart(2, "0");
+      nm.textContent = PART[key].name;
+      sb.textContent = PART[key].sub;
+      notes[key] = { g, pl, c, no, nm, sb };
+    });
+    window.__coverAnno = () => {
+      if (introEl.hidden) return;
+      const r = wrap.getBoundingClientRect();
+      const W = wrap.offsetWidth, H = wrap.offsetHeight;
+      if (!W) return;
+      const narrow = window.innerWidth <= 860;
+      const show = mode === "hero" ? (narrow ? ["nose", "chin"] : HERO) : mode === "parts" && active ? [active] : [];
+      const k = mode === "parts" ? 1 / 0.5 : 1;   // 縮小時字要放大回來
+      const endX = W * (narrow ? 0.98 : 0.95);
+      Object.entries(notes).forEach(([key, n]) => {
+        const on = show.includes(key);
+        n.g.setAttribute("opacity", on ? 1 : 0);
+        if (!on) return;
+        const p = face3d.project(PART[key].anchor);
+        if (!p) return;
+        const order = show.indexOf(key);
+        const left = mode === "parts";   // 縮到右欄時，標註拉向左邊的部位清單
+        const ly = mode === "hero" ? H * (narrow ? 0.28 + order * 0.36 : 0.3 + order * 0.17) : p.y;
+        const elbowX = left ? Math.min(p.x - 30, W * 0.2) : Math.max(p.x + 30, W * (narrow ? 0.74 : 0.7));
+        const ex = left ? W * -0.12 : endX;
+        n.pl.setAttribute("points", `${p.x},${p.y} ${elbowX},${ly} ${ex},${ly}`);
+        n.c.setAttribute("cx", p.x); n.c.setAttribute("cy", p.y); n.c.setAttribute("r", 3.5 * k);
+        n.pl.style.strokeWidth = k;
+        const tx = ex, fs = (v) => `${v * k}px`;
+        [n.no, n.nm, n.sb].forEach((t) => t.setAttribute("text-anchor", left ? "start" : "end"));
+        n.no.setAttribute("x", tx); n.no.setAttribute("y", ly - 34 * k); n.no.style.fontSize = fs(11);
+        n.nm.setAttribute("x", tx); n.nm.setAttribute("y", ly - 9 * k); n.nm.style.fontSize = fs(narrow ? 15 : 22);
+        n.sb.setAttribute("x", tx); n.sb.setAttribute("y", ly + 18 * k); n.sb.style.fontSize = fs(12);
+        void r;
+      });
+    };
+
+    // 往下捲：臉移到右欄；捲到哪個部位，臉上就亮哪裡
+    const scroller = introEl, what = $("cv-what");
+    const items = [...document.querySelectorAll("#cv-parts li[data-icon]")];
+    function setActive(key) {
+      if (key === active) return;
+      active = key;
+      items.forEach((li) => li.classList.toggle("on", li.dataset.icon === key));
+      face3d.setHighlight(key ? PART[key].ids : null);
+    }
+    function onScroll() {
+      if (window.innerWidth <= 860) { mode = "hero"; introEl.classList.remove("at-parts", "at-after"); return; }
+      const y = scroller.scrollTop, vh = window.innerHeight;
+      const start = what.offsetTop - vh * 0.55, end = what.offsetTop + what.offsetHeight - vh * 0.55;
+      const next = y < start ? "hero" : y < end ? "parts" : "after";
+      if (next !== mode) {
+        mode = next;
+        introEl.classList.toggle("at-parts", mode === "parts");
+        introEl.classList.toggle("at-after", mode === "after");
+      }
+      if (mode === "parts") {
+        // 離畫面中線最近的部位
+        let best = null, bd = Infinity;
+        for (const li of items) {
+          const b = li.getBoundingClientRect();
+          const d = Math.abs(b.top + b.height / 2 - vh * 0.5);
+          if (d < bd) { bd = d; best = li; }
+        }
+        if (!hoverKey) setActive(best && best.dataset.icon);
+      } else setActive(null);
+    }
+    let hoverKey = null;
+    items.forEach((li) => {
+      li.addEventListener("mouseenter", () => { hoverKey = li.dataset.icon; if (mode === "parts") setActive(hoverKey); });
+      li.addEventListener("mouseleave", () => { hoverKey = null; onScroll(); });
+    });
+    scroller.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    onScroll();
+    if (location.hash === "#debug") window.__coverMode = () => ({ mode, active });
   })();
 
   // ---------- 啟動 ----------

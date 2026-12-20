@@ -28,9 +28,10 @@
 
   const VS = `
     attribute vec3 aPos; attribute vec3 aNor; attribute vec3 aCol;
-    uniform mat4 uProj; uniform mat4 uRot; uniform float uDist; uniform mediump float uFlip;
+    uniform mat4 uProj; uniform mat4 uRot; uniform float uDist; uniform mediump float uFlip; uniform float uPt;
     varying vec3 vN; varying vec3 vCol; varying vec3 vV;
     void main() {
+      gl_PointSize = uPt;
       vec4 p = uRot * vec4(aPos, 1.0);
       vN = mat3(uRot) * aNor * uFlip;
       vCol = aCol;
@@ -43,7 +44,16 @@
     varying vec3 vN; varying vec3 vCol; varying vec3 vV;
     uniform float uFlip;
     uniform float uMono;
+    uniform float uMode;      // 0 面、1 線、2 點
+    uniform vec4 uLineCol;
     void main() {
+      if (uMode > 1.5) {
+        vec2 d = gl_PointCoord - vec2(0.5);
+        if (dot(d, d) > 0.25) discard;
+        gl_FragColor = uLineCol;
+        return;
+      }
+      if (uMode > 0.5) { gl_FragColor = uLineCol; return; }
       bool front = (uFlip > 0.0) ? gl_FrontFacing : !gl_FrontFacing;
       vec3 n = normalize(vN);
       vec3 base = vCol;
@@ -59,6 +69,16 @@
       if (!front) { rim *= 0.15; spec = 0.0; }
       vec3 c = base * (0.26 + 0.78 * k + 0.22 * f * vec3(1.0, 0.92, 0.8)) + vec3(0.95, 0.72, 0.42) * rim * 0.42 + spec;
       c = pow(c, vec3(0.95));
+      // 量測圖版：紙色的面，只留很淡的明暗，線與點另外畫
+      if (uMono > 1.5) {
+        float lum = dot(base, vec3(0.3, 0.59, 0.11));
+        vec3 paperC = vec3(0.945, 0.93, 0.894);
+        float l = 0.84 + 0.16 * k + 0.05 * f;
+        c = lum < 0.2 ? vec3(0.09, 0.08, 0.07) : paperC * l;
+        if (!front) c = paperC * 0.8;
+        gl_FragColor = vec4(c, 1.0);
+        return;
+      }
       // 墨色版：轉成高反差的黑白，加一點紙張顆粒，像印在紙上的石膏像
       if (uMono > 0.5) {
         float g = dot(c, vec3(0.3, 0.59, 0.11));
@@ -71,7 +91,8 @@
       gl_FragColor = vec4(c, 1.0);
     }`;
 
-  function create(canvas, { onExpression, mono = false } = {}) {
+  function create(canvas, { onExpression, onFrame, mono = false, style = "shaded" } = {}) {
+    const ink = style === "ink";
     const gl = canvas.getContext("webgl", { antialias: true, alpha: true, premultipliedAlpha: false });
     if (!gl) return null;
     const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.warn(gl.getShaderInfoLog(s)); return s; };
@@ -130,6 +151,35 @@
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
     gl.enable(gl.DEPTH_TEST);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+    // 量測圖版：網格的邊（不重複）與重點部位
+    const edgeSet = new Set(), edges = [];
+    for (let t = 0; t < D.TRI.length; t += 3) {
+      const tri = [D.TRI[t], D.TRI[t + 1], D.TRI[t + 2]];
+      for (let k = 0; k < 3; k++) {
+        const a = Math.min(tri[k], tri[(k + 1) % 3]), b = Math.max(tri[k], tri[(k + 1) % 3]);
+        const key = a * 1000 + b;
+        if (!edgeSet.has(key)) { edgeSet.add(key); edges.push(a, b); }
+      }
+    }
+    const eb = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, eb);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(edges), gl.STATIC_DRAW);
+    const hb = gl.createBuffer(), hpb = gl.createBuffer();
+    let hiEdges = 0, hiPts = 0, hiAmt = 0, hiTarget = 0;
+    function setHighlight(ids) {
+      const set = new Set(ids || []);
+      const he = [];
+      for (let k = 0; k < edges.length; k += 2) if (set.has(edges[k]) && set.has(edges[k + 1])) he.push(edges[k], edges[k + 1]);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, hb);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(he.length ? he : [0, 0]), gl.STATIC_DRAW);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, hpb);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(set.size ? [...set] : [0]), gl.STATIC_DRAW);
+      hiEdges = he.length; hiPts = set.size; hiTarget = set.size ? 1 : 0;
+      if (set.size) hiAmt = 0;
+    }
 
     // ---------- 形狀 ----------
     const def = [];
@@ -230,6 +280,21 @@
 
     // ---------- 繪製 ----------
     let W = 0, H = 0, raf = 0, running = true, blinkAt = performance.now() + 2500;
+    let lastRot = null, lastProj = null;
+    /** 某個臉部點目前在畫布上的位置（CSS 像素）；facing：這一點是否朝向觀看者 */
+    function project(i) {
+      if (!lastRot || !cur[i]) return null;
+      const p = cur[i], R = lastRot, P = lastProj;
+      const x = R[0] * p[0] + R[4] * p[1] + R[8] * p[2];
+      const y = R[1] * p[0] + R[5] * p[1] + R[9] * p[2];
+      const z = R[2] * p[0] + R[6] * p[1] + R[10] * p[2] - 5.6;
+      const cx = P[0] * x, cy = P[5] * y, cw = -z;
+      const r = canvas.getBoundingClientRect();
+      const n = [nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2]];
+      const nz = R[2] * n[0] + R[6] * n[1] + R[10] * n[2];
+      const fl = nor[151 * 3 + 2] >= 0 ? 1 : -1;
+      return { x: (cx / cw * 0.5 + 0.5) * r.width, y: (0.5 - cy / cw * 0.5) * r.height, facing: nz * fl > -0.05 };
+    }
     function resize() {
       const dpr = Math.min(2, root.devicePixelRatio || 1);
       const r = canvas.getBoundingClientRect();
@@ -320,13 +385,46 @@
       gl.uniformMatrix4fv(uni("uRot"), false, rotYX(yaw, pitch));
       gl.uniform1f(uni("uDist"), 5.6);
       gl.uniform1f(uni("uFlip"), flip);
-      gl.uniform1f(uni("uMono"), mono ? 1 : 0);
+      gl.uniform1f(uni("uMono"), ink ? 2 : mono ? 1 : 0);
+      gl.uniform1f(uni("uMode"), 0);
+      gl.uniform1f(uni("uPt"), 1);
+      const dpr = Math.min(2, root.devicePixelRatio || 1);
+      if (ink) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2); }
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
       gl.drawElements(gl.TRIANGLES, idx.length, gl.UNSIGNED_SHORT, 0);
+      if (ink) {
+        gl.disable(gl.POLYGON_OFFSET_FILL);
+        gl.depthMask(false);
+        gl.depthFunc(gl.LEQUAL);
+        gl.uniform1f(uni("uMode"), 1);
+        gl.uniform4f(uni("uLineCol"), 0.08, 0.07, 0.06, 0.32);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, eb);
+        gl.drawElements(gl.LINES, edges.length, gl.UNSIGNED_SHORT, 0);
+        gl.uniform1f(uni("uMode"), 2);
+        gl.uniform1f(uni("uPt"), 2.6 * dpr);
+        gl.uniform4f(uni("uLineCol"), 0.08, 0.07, 0.06, 0.85);
+        gl.drawArrays(gl.POINTS, 0, NB);
+        hiAmt += (hiTarget - hiAmt) * 0.12;
+        if (hiPts && hiAmt > 0.01) {
+          gl.uniform1f(uni("uMode"), 1);
+          gl.uniform4f(uni("uLineCol"), 0.72, 0.2, 0.16, 0.9 * hiAmt);
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, hb);
+          if (hiEdges) gl.drawElements(gl.LINES, hiEdges, gl.UNSIGNED_SHORT, 0);
+          gl.uniform1f(uni("uMode"), 2);
+          gl.uniform1f(uni("uPt"), (3 + 2.5 * hiAmt) * dpr);
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, hpb);
+          gl.drawElements(gl.POINTS, hiPts, gl.UNSIGNED_SHORT, 0);
+        }
+        gl.depthMask(true);
+        gl.depthFunc(gl.LESS);
+      }
+      lastRot = rotYX(yaw, pitch); lastProj = perspective(0.55, W / H, 0.1, 50);
+      if (onFrame) onFrame();
     }
     raf = requestAnimationFrame(frame);
 
     return {
-      setLandmarks, clearLive, resize,
+      setLandmarks, clearLive, resize, setHighlight, project,
       get live() { return live; },
       stop() { running = false; cancelAnimationFrame(raf); },
       start() { if (!running) { running = true; raf = requestAnimationFrame(frame); } },
