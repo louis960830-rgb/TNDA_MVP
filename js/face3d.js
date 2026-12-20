@@ -42,6 +42,7 @@
     precision mediump float;
     varying vec3 vN; varying vec3 vCol; varying vec3 vV;
     uniform float uFlip;
+    uniform float uMono;
     void main() {
       bool front = (uFlip > 0.0) ? gl_FrontFacing : !gl_FrontFacing;
       vec3 n = normalize(vN);
@@ -57,10 +58,20 @@
       float spec = pow(max(dot(n, h), 0.0), 28.0) * 0.12;
       if (!front) { rim *= 0.15; spec = 0.0; }
       vec3 c = base * (0.26 + 0.78 * k + 0.22 * f * vec3(1.0, 0.92, 0.8)) + vec3(0.95, 0.72, 0.42) * rim * 0.42 + spec;
-      gl_FragColor = vec4(pow(c, vec3(0.95)), 1.0);
+      c = pow(c, vec3(0.95));
+      // 墨色版：轉成高反差的黑白，加一點紙張顆粒，像印在紙上的石膏像
+      if (uMono > 0.5) {
+        float g = dot(c, vec3(0.3, 0.59, 0.11));
+        g = smoothstep(0.12, 1.0, g);
+        g = pow(g, 1.85) * 0.95;
+        float grain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+        g += grain * 0.07;
+        c = vec3(g) * vec3(1.0, 0.985, 0.955);
+      }
+      gl_FragColor = vec4(c, 1.0);
     }`;
 
-  function create(canvas, { onExpression } = {}) {
+  function create(canvas, { onExpression, mono = false } = {}) {
     const gl = canvas.getContext("webgl", { antialias: true, alpha: true, premultipliedAlpha: false });
     if (!gl) return null;
     const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.warn(gl.getShaderInfoLog(s)); return s; };
@@ -309,6 +320,7 @@
       gl.uniformMatrix4fv(uni("uRot"), false, rotYX(yaw, pitch));
       gl.uniform1f(uni("uDist"), 5.6);
       gl.uniform1f(uni("uFlip"), flip);
+      gl.uniform1f(uni("uMono"), mono ? 1 : 0);
       gl.drawElements(gl.TRIANGLES, idx.length, gl.UNSIGNED_SHORT, 0);
     }
     raf = requestAnimationFrame(frame);

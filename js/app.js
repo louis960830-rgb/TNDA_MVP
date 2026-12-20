@@ -123,9 +123,12 @@
   }
 
   const STEP_ORDER = ["align", "scan", "hairline", "result", "liunian", "direction", "morph"];
+  const PAPER_STAGES = new Set(["intro", "align", "scan", "hairline", "result"]);
   function setStage(stage) {
     S.stage = stage;
     document.body.dataset.stage = stage;
+    // 紙本版型：先套在封面到解說；流年、方向、變臉之後再換
+    document.body.classList.toggle("paper", PAPER_STAGES.has(stage));
     (S.visited = S.visited || {})[stage] = true;
     const rail = document.getElementById("part-rail");
     if (rail && stage !== "result") rail.hidden = true;
@@ -278,6 +281,7 @@
 
   // ---------- 開場：封面的 3D 臉（js/face3d.js） ----------
   const face3d = window.Face3D ? window.Face3D.create($("face3d"), {
+    mono: true,
     onExpression: (labels) => {
       const st = $("face3d-status");
       if (!st || !(coverLive || location.hash === "#debug")) return;
@@ -2088,8 +2092,8 @@
       if (idx < n) {
         const it = items[idx];
         body = `
-          <div class="item-count">第 ${idx + 1} 項／共 ${n} 項・<span class="v-text v-${it.verdict}">${VERDICT[it.verdict]}</span></div>
-          <h2>${it.name}・${it.title}</h2>
+          <div class="item-head"><span class="item-no">${String(idx + 1).padStart(2, "0")}</span><span class="item-of">/ ${String(n).padStart(2, "0")}</span><span class="v-text v-${it.verdict}">${VERDICT[it.verdict]}</span></div>
+          <h2 class="item-title"><span class="it-part">${it.name}</span>${it.title}</h2>
           <p class="muted">${it.define}</p>
           <div class="chain">
             <div class="chain-step key">
@@ -2110,10 +2114,11 @@
           </div>`;
       } else {
         body = `
-          <h2>你的面相總覽</h2>
+          <div class="item-head"><span class="item-no">00</span><span class="item-of">Overview</span></div>
+          <h2 class="item-title">你的面相總覽</h2>
           <p class="muted">${n} 個部位的結論都在這裡。對哪一項有興趣，點它就能看完整解說、量測數據和古籍原文。</p>
           <ul class="overview">
-            ${items.map((it, i) => `<li data-i="${i}"><span class="ov-name">${it.name}</span><span class="ov-title">${it.title}</span><span class="v-text v-${it.verdict}">${VERDICT[it.verdict]}</span><span class="ov-go">看細節 ›</span></li>`).join("")}
+            ${items.map((it, i) => `<li data-i="${i}"><span class="ov-no">${String(i + 1).padStart(2, "0")}</span><span class="ov-name">${it.name}</span><span class="ov-title">${it.title}</span><span class="v-text v-${it.verdict}">${VERDICT[it.verdict]}</span><span class="ov-go">→</span></li>`).join("")}
           </ul>
           <p class="muted">看完想看的部位後，下一步看流年：你在不同年紀分別走什麼運。</p>
           ${funCard()}
@@ -2234,6 +2239,57 @@
     else if (e.key === "m" || e.key === "M") { Sound.toggleMusic(); syncSoundBtn(); }
     else if (e.key === "n" || e.key === "N") { Sound.toggleSfx(); syncSoundBtn(); }
   });
+
+  // ---------- 封面：其他「開始看相」按鈕、部位圖示、古籍原文解碼動畫 ----------
+  ["btn-start-top", "btn-start-foot"].forEach((id) => {
+    const b = $(id);
+    if (b) b.addEventListener("click", () => $("btn-light").click());
+  });
+  document.querySelectorAll("#cv-parts li[data-icon]").forEach((li, i) => {
+    const icon = PART_ICON[li.dataset.icon];
+    li.insertAdjacentHTML("afterbegin", `<span class="cv-pno">${String(i + 1).padStart(2, "0")}</span>${icon ? `<svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>` : ""}`);
+  });
+  (function coverQuotes() {
+    const el = $("cv-scramble"), citeEl = $("cv-cite");
+    if (!el || !window.Sources) return;
+    const SS = window.Sources.S;
+    const firstSentence = (t, stop) => { const k = t.indexOf(stop); return k > 0 ? t.slice(0, k + 1) : t; };
+    const quotes = [
+      { text: SS.sanxiang.text, src: SS.sanxiang },
+      { text: firstSentence(SS.sancai.text, "。"), src: SS.sancai },
+      { text: firstSentence(SS.yintangGuang.text, "。"), src: SS.yintangGuang },
+      { text: firstSentence(SS.beiyue.text, "。"), src: SS.beiyue },
+    ];
+    const pool = "天地人額鼻頦眉眼口耳山根印堂准頭地閣顴骨人中法令命宮財帛兄弟田宅官祿福德遷移疾厄夫妻子女奴僕父母相貌壽貴富吉凶";
+    const rand = () => pool[(Math.random() * pool.length) | 0];
+    let qi = 0;
+    function play() {
+      if (introEl.hidden) return;
+      const q = quotes[qi % quotes.length];
+      qi++;
+      citeEl.textContent = "";
+      const chars = [...q.text];
+      const start = performance.now(), step = REDUCED ? 0 : 55, settle = REDUCED ? 0 : 380;
+      let lastSwap = 0, noise = chars.map(rand);
+      const tick = (now) => {
+        const t = now - start;
+        if (now - lastSwap > 70) { noise = chars.map(rand); lastSwap = now; }
+        let html = "", done = true;
+        chars.forEach((c, i) => {
+          if (/[，。；、]/.test(c) || t >= i * step + settle) html += c;
+          else { done = false; html += t >= i * step ? `<span class="sc">${noise[i]}</span>` : `<span class="sc dim">${noise[i]}</span>`; }
+        });
+        el.innerHTML = html;
+        if (!done) requestAnimationFrame(tick);
+        else {
+          citeEl.textContent = `— ${window.Sources.cite(q.src)}`;
+          setTimeout(play, 6500);
+        }
+      };
+      requestAnimationFrame(tick);
+    }
+    play();
+  })();
 
   // ---------- 啟動 ----------
   $("btn-light").addEventListener("click", () => {

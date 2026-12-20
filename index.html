@@ -6,31 +6,93 @@
   <title>面相館</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@500;700;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&family=Noto+Serif+TC:wght@500;700;900&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
 </head>
-<body>
-  <!-- 開場：進入命館 -->
-  <section id="intro" class="intro">
-    <div class="intro-inner">
-      <p class="intro-kicker">傳統相法 × 臉部量測</p>
-      <div class="face3d-wrap" id="face3d-wrap">
+<body class="paper">
+  <!-- 開場：封面（可往下捲，看「看什麼」「怎麼看」） -->
+  <section id="intro" class="intro cv">
+    <div class="cv-grid" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <span class="cv-corner" aria-hidden="true"></span>
+    <header class="cv-top">
+      <a class="cv-brand" href="#" aria-label="面相館">
+        <span class="cv-brand-zh">面相館</span>
+        <span class="cv-brand-en">MIAN&nbsp;XIANG&nbsp;GUAN</span>
+      </a>
+      <button type="button" class="cv-cta-top" id="btn-start-top">開始看相<span aria-hidden="true">→</span></button>
+    </header>
+
+    <div class="cv-hero">
+      <div class="face3d-wrap cv-face" id="face3d-wrap">
         <canvas id="face3d" aria-label="可以拖曳轉動的 3D 臉"></canvas>
         <div class="face3d-ui">
           <span id="face3d-status" class="face3d-status"></span>
         </div>
       </div>
-      <h1 class="intro-title">面相館</h1>
-      <p class="intro-lead">對著鏡頭坐好，照著傳統相法，<br>幫你看一次面相。每個結論都量給你看。</p>
-      <button id="btn-light" class="btn btn-primary btn-lamp" type="button">點燈・開始</button>
-      <label class="btn btn-ghost" for="file-input">或上傳一張正面照</label>
-      <input id="file-input" type="file" accept="image/*" hidden>
-      <p class="intro-privacy">你的影像只在這台電腦的瀏覽器裡運算，不會上傳、不會儲存。</p>
+      <div class="cv-quote">
+        <p class="cv-scramble" id="cv-scramble" aria-live="off"></p>
+        <p class="cv-cite" id="cv-cite"></p>
+      </div>
+      <div class="cv-since"><span class="cv-seal" aria-hidden="true">相</span>依古籍原文・宋明相書</div>
+      <h1 class="cv-statement">
+        面相館，用鏡頭找出臉上<mark class="hl-ink">478 個點</mark>，照<mark class="hl-ink">古籍原文</mark>量你的<mark class="hl-cin">十個部位</mark>，好的壞的都直說。
+      </h1>
+      <div class="cv-actions">
+        <button id="btn-light" class="btn btn-primary btn-lamp" type="button">開始看相</button>
+        <label class="btn btn-ghost" for="file-input">或上傳一張正面照</label>
+        <input id="file-input" type="file" accept="image/*" hidden>
+      </div>
+      <p class="cv-privacy">影像只在這台電腦的瀏覽器裡運算，不會上傳、不會儲存。</p>
+      <div class="cv-scroll" aria-hidden="true">往下看 ↓</div>
     </div>
+
+    <section class="cv-sec">
+      <div class="cv-sec-head">
+        <span class="cv-num">01</span>
+        <h2 class="cv-h2">看什麼<small>What we read</small></h2>
+      </div>
+      <ol class="cv-parts" id="cv-parts">
+        <li data-icon="santing"><b>三停</b><p>髮際到眉、眉到鼻頭、鼻頭到下巴，三段比例看早、中、晚運。</p></li>
+        <li data-icon="shape"><b>臉型</b><p>依長寬比與額、顎的寬度，歸入金木水火土五行形相。</p></li>
+        <li data-icon="yintang"><b>印堂</b><p>兩眉之間，十二宮的命宮。</p></li>
+        <li data-icon="brow"><b>眉</b><p>兄弟宮，主手足朋友；眉眼之間是田宅宮。</p></li>
+        <li data-icon="eyes"><b>眼</b><p>監察官，看眼型細長或圓。</p></li>
+        <li data-icon="nose"><b>鼻</b><p>財帛宮，看鼻長與鼻翼寬。</p></li>
+        <li data-icon="philtrum"><b>人中</b><p>鼻底到上唇的溝，和下停比長短。</p></li>
+        <li data-icon="mouth"><b>嘴</b><p>出納官，看嘴寬與嘴角高低。</p></li>
+        <li data-icon="lips"><b>唇</b><p>上下唇的厚薄比例。</p></li>
+        <li data-icon="chin"><b>下巴</b><p>地閣，五岳的北嶽，主晚運。</p></li>
+      </ol>
+    </section>
+
+    <section class="cv-sec">
+      <div class="cv-sec-head">
+        <span class="cv-num">02</span>
+        <h2 class="cv-h2">怎麼看<small>How it works</small></h2>
+      </div>
+      <ol class="cv-flow">
+        <li class="s"><b>對準</b><span>對著鏡頭坐正</span></li>
+        <li class="m"><b>掃描</b><span>找出臉上 478 個點</span></li>
+        <li class="s"><b>定髮際</b><span>確認髮際線位置</span></li>
+        <li class="l"><b>解說</b><span>十個部位逐一判讀，附古籍原文</span></li>
+        <li class="m"><b>流年</b><span>拖時間軸，看各年紀走哪裡的運</span></li>
+        <li class="s"><b>方向</b><span>要面對的問題與做法</span></li>
+        <li class="m"><b>變臉</b><span>照相書的標準改五官</span></li>
+      </ol>
+    </section>
+
+    <footer class="cv-foot">
+      <div class="cv-foot-row">
+        <p>面相是前人的經驗，不是定數。<br>每個結論都附量測數據與古籍出處，可以自己核對。</p>
+        <button type="button" class="btn btn-primary" id="btn-start-foot">開始看相</button>
+      </div>
+      <div class="cv-wordmark" aria-hidden="true">面相館</div>
+    </footer>
   </section>
 
   <!-- 主畫面 -->
   <main id="app" class="app" hidden>
+    <div class="cv-grid app-grid" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
     <header class="topbar">
       <span class="brand">面相館</span>
       <div class="top-tools">
@@ -96,7 +158,5 @@
   <script src="js/morph.js"></script>
   <script src="js/aging.js"></script>
   <script src="js/app.js"></script>
-  <script src="js/intro-scene.js"></script>
-  <script src="js/cursor.js"></script>
 </body>
 </html>
