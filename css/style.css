@@ -1389,6 +1389,7 @@ body.paper .btn-link:hover { background: none; color: var(--paper); }
 .cv .face3d-wrap::before { display: none; }
 .cv .face3d-ui { bottom: 2%; }
 .cv .face3d-status { color: var(--paper-dim); font-family: var(--latin); }
+.cv-ink { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .cv-anno { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .cv-anno line, .cv-anno polyline { stroke: var(--paper); stroke-width: 1; fill: none; }
 .cv-anno circle { fill: var(--cinnabar); }

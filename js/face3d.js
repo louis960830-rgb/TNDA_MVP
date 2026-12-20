@@ -73,7 +73,7 @@
       if (uMono > 1.5) {
         float lum = dot(vCol, vec3(0.3, 0.59, 0.11));
         vec3 paperC = vec3(0.945, 0.93, 0.894);
-        float l = 0.84 + 0.16 * k + 0.05 * f;
+        float l = 0.7 + 0.3 * k + 0.06 * f;
         c = mix(vec3(0.07, 0.06, 0.05), paperC * l, smoothstep(0.03, 0.85, lum));
         gl_FragColor = vec4(c, 1.0);
         return;
@@ -238,7 +238,7 @@
     /** 鏡頭資料：lm 為 0–1 的影像座標（已鏡像），W、H 為影像尺寸 */
     function setLandmarks(lm, W, H) {
       if (!lm || lm.length < NB) return;
-      const P = (i) => [lm[i].x * W, lm[i].y * H, lm[i].z * W];
+      const P = (i) => [lm[i].x * W, lm[i].y * H, lm[i].z * W * 1.35];   // MediaPipe 的深度偏扁，拉深一點立體感才像
       const pts = [];
       for (let i = 0; i < NB; i++) pts.push(P(i));
       let c = [0, 0, 0];
@@ -373,7 +373,7 @@
       if (canvas.offsetParent === null) return; // 封面收起來後不畫
       if (live && now - lastLiveAt > 1500) clearLive(); // 鏡頭沒抓到臉一陣子，回到預設臉
       // 平滑地朝目標形狀移動
-      const k = live ? 0.82 : 0.12;   // 鏡頭模式幾乎直接跟上，表情才靈敏
+      const k = live ? 1 : 0.12;   // 鏡頭模式直接跟上，不做平滑
       for (let i = 0; i < NB; i++) {
         const c = cur[i], t = target[i];
         c[0] += (t[0] - c[0]) * k; c[1] += (t[1] - c[1]) * k; c[2] += (t[2] - c[2]) * k;
@@ -471,12 +471,12 @@
         gl.depthMask(false);
         gl.depthFunc(gl.LEQUAL);
         gl.uniform1f(uni("uMode"), 1);
-        gl.uniform4f(uni("uLineCol"), 0.08, 0.07, 0.06, 0.32);
+        gl.uniform4f(uni("uLineCol"), 0.08, 0.07, 0.06, 0.2);
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, eb);
         gl.drawElements(gl.LINES, edges.length, gl.UNSIGNED_SHORT, 0);
         gl.uniform1f(uni("uMode"), 2);
-        gl.uniform1f(uni("uPt"), 2.6 * dpr);
-        gl.uniform4f(uni("uLineCol"), 0.08, 0.07, 0.06, 0.85);
+        gl.uniform1f(uni("uPt"), 2 * dpr);
+        gl.uniform4f(uni("uLineCol"), 0.08, 0.07, 0.06, 0.7);
         gl.drawArrays(gl.POINTS, 0, NB);
         hiAmt += (hiTarget - hiAmt) * 0.12;
         if (hiPts && hiAmt > 0.01) {

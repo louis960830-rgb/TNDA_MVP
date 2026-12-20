@@ -2296,6 +2296,48 @@
   (function coverFace() {
     if (!face3d) return;
     const svg = $("cv-anno"), wrap = $("face3d-wrap");
+    // 五官輪廓：有粗細變化的墨線，疊在網格上
+    const inkCv = document.createElement("canvas");
+    inkCv.className = "cv-ink";
+    inkCv.setAttribute("aria-hidden", "true");
+    wrap.insertBefore(inkCv, svg);
+    const ic = inkCv.getContext("2d");
+    const STROKES = [
+      { ids: [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109, 10], w: 1.6 },
+      { ids: [33, 246, 161, 160, 159, 158, 157, 173, 133], w: 2.4 },            // 上眼皮較粗
+      { ids: [33, 7, 163, 144, 145, 153, 154, 155, 133], w: 1.1 },
+      { ids: [263, 466, 388, 387, 386, 385, 384, 398, 362], w: 2.4 },
+      { ids: [263, 249, 390, 373, 374, 380, 381, 382, 362], w: 1.1 },
+      { ids: [70, 63, 105, 66, 107], w: 1.8 }, { ids: [46, 53, 52, 65, 55], w: 1.2 },
+      { ids: [300, 293, 334, 296, 336], w: 1.8 }, { ids: [276, 283, 282, 295, 285], w: 1.2 },
+      { ids: [168, 6, 197, 195, 5, 4], w: 1.1 },                                  // 鼻樑
+      { ids: [129, 98, 97, 2, 326, 327, 358], w: 1.8 },                           // 鼻翼與鼻底
+      { ids: [61, 185, 40, 39, 37, 0, 267, 269, 270, 409, 291], w: 1.5 },        // 上唇
+      { ids: [61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291], w: 1.5 },      // 下唇
+      { ids: [78, 191, 80, 81, 82, 13, 312, 311, 310, 415, 308], w: 2.2 },       // 唇縫
+      { ids: [78, 95, 88, 178, 87, 14, 317, 402, 318, 324, 308], w: 1.2 },
+    ];
+    function drawInk() {
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const W = Math.round(wrap.clientWidth * dpr), H = Math.round(wrap.clientHeight * dpr);
+      if (inkCv.width !== W || inkCv.height !== H) { inkCv.width = W; inkCv.height = H; }
+      ic.clearRect(0, 0, W, H);
+      ic.lineCap = "round"; ic.lineJoin = "round";
+      ic.strokeStyle = "rgba(20,18,16,0.88)";
+      const scale = (wrap.clientWidth / 700);
+      for (const st of STROKES) {
+        const pts = st.ids.map((i) => face3d.project(i));
+        const n = pts.length - 1;
+        for (let j = 0; j < n; j++) {
+          const a = pts[j], b = pts[j + 1];
+          if (!a || !b || !a.facing || !b.facing) continue;
+          // 中段粗、兩端收細，像毛筆
+          const t = (j + 0.5) / n;
+          ic.lineWidth = st.w * dpr * Math.max(0.6, scale) * (0.45 + 0.75 * Math.sin(Math.PI * t));
+          ic.beginPath(); ic.moveTo(a.x * dpr, a.y * dpr); ic.lineTo(b.x * dpr, b.y * dpr); ic.stroke();
+        }
+      }
+    }
     const NS = "http://www.w3.org/2000/svg";
     const AXIS = [10, 151, 9, 8, 168, 6, 197, 195, 5, 4, 1, 2, 164, 0, 17, 18, 200, 199, 175, 152];
     const OVAL_IDS = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109];
@@ -2338,6 +2380,7 @@
     });
     window.__coverAnno = () => {
       if (introEl.hidden) return;
+      drawInk();
       const r = wrap.getBoundingClientRect();
       const W = wrap.offsetWidth, H = wrap.offsetHeight;
       if (!W) return;
