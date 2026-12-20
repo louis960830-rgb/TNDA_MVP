@@ -37,16 +37,10 @@
       <h1 class="cv-statement">
         面相館，用鏡頭找出臉上<mark class="hl-ink">478 個點</mark>，照<mark class="hl-ink">古籍原文</mark>量你的<mark class="hl-cin">十個部位</mark>，好的壞的都直說。
       </h1>
-      <div class="cv-actions">
-        <button id="btn-light" class="btn btn-primary btn-lamp" type="button">開始看相</button>
-        <label class="btn btn-ghost" for="file-input">或上傳一張正面照</label>
-        <input id="file-input" type="file" accept="image/*" hidden>
-      </div>
-      <p class="cv-privacy">影像只在這台電腦的瀏覽器裡運算，不會上傳、不會儲存。</p>
-      <div class="cv-scroll" aria-hidden="true">往下看 ↓</div>
+      <a class="cv-scroll" href="#cv-what"><span class="cv-scroll-line" aria-hidden="true"></span>往下捲，看我們怎麼看相</a>
     </div>
 
-    <section class="cv-sec">
+    <section class="cv-sec" id="cv-what">
       <div class="cv-sec-head">
         <span class="cv-num">01</span>
         <h2 class="cv-h2">看什麼<small>What we read</small></h2>
@@ -83,8 +77,12 @@
 
     <footer class="cv-foot">
       <div class="cv-foot-row">
-        <p>面相是前人的經驗，不是定數。<br>每個結論都附量測數據與古籍出處，可以自己核對。</p>
-        <button type="button" class="btn btn-primary" id="btn-start-foot">開始看相</button>
+        <p>面相是前人的經驗，不是定數。<br>每個結論都附量測數據與古籍出處，可以自己核對。<br><small>影像只在這台電腦的瀏覽器裡運算，不會上傳、不會儲存。</small></p>
+        <div class="cv-foot-actions">
+          <button id="btn-light" class="btn btn-primary" type="button">開始看相</button>
+          <label class="btn btn-ghost" for="file-input">或上傳一張正面照</label>
+          <input id="file-input" type="file" accept="image/*" hidden>
+        </div>
       </div>
       <div class="cv-wordmark" aria-hidden="true">面相館</div>
     </footer>

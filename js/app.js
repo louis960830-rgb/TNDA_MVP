@@ -2241,7 +2241,7 @@
   });
 
   // ---------- 封面：其他「開始看相」按鈕、部位圖示、古籍原文解碼動畫 ----------
-  ["btn-start-top", "btn-start-foot"].forEach((id) => {
+  ["btn-start-top"].forEach((id) => {
     const b = $(id);
     if (b) b.addEventListener("click", () => $("btn-light").click());
   });

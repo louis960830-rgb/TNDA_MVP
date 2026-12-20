@@ -1349,8 +1349,7 @@ body.paper .btn-link:hover { background: none; color: var(--paper); }
     "quote quote quote ."
     ".     .     .     ."
     "since .     stmt  stmt"
-    "act   act   stmt  stmt"
-    "priv  priv  .     scroll";
+    "scroll scroll stmt stmt";
 }
 .cv .face3d-wrap.cv-face {
   position: absolute;
@@ -1368,7 +1367,6 @@ body.paper .btn-link:hover { background: none; color: var(--paper); }
 .cv-scramble {
   margin: 0;
   max-width: 11em;
-  min-height: 3.9em;
   font-family: var(--serif); font-weight: 700;
   font-size: clamp(30px, 4.1vw, 64px);
   line-height: 1.3; letter-spacing: 0.05em;
@@ -1401,7 +1399,22 @@ body.paper .btn-link:hover { background: none; color: var(--paper); }
 .cv-actions .btn-primary { font-size: 18px; padding: 16px 44px; }
 .cv-actions .btn-ghost { padding: 15px 24px; }
 .cv-privacy { grid-area: priv; margin: 18px 0 0; padding-left: 16px; font-size: 12px; color: var(--paper-dim); }
-.cv-scroll { grid-area: scroll; justify-self: end; align-self: end; font-family: var(--latin); font-size: 12px; letter-spacing: 0.3em; color: var(--paper-dim); }
+.cv-scroll {
+  grid-area: scroll; align-self: end; justify-self: start;
+  display: inline-flex; align-items: center; gap: 14px; padding: 0 0 6px 16px;
+  font-size: 14px; letter-spacing: 0.2em; color: var(--paper); text-decoration: none;
+}
+.cv-scroll-line { position: relative; width: 1px; height: 64px; background: var(--ink-3); overflow: hidden; }
+.cv-scroll-line::after {
+  content: ""; position: absolute; left: 0; top: -40%; width: 1px; height: 40%;
+  background: var(--cinnabar); animation: scrollCue 1.8s cubic-bezier(.6,0,.3,1) infinite;
+}
+@keyframes scrollCue { to { top: 100%; } }
+.cv-scroll:hover { color: var(--cinnabar); }
+.cv-foot-actions { grid-column: 3 / span 2; justify-self: end; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.cv-foot-actions .btn-primary { font-size: 18px; padding: 16px 44px; }
+.cv-foot-actions .btn-ghost { padding: 15px 24px; }
+.cv-foot-row small { display: block; margin-top: 8px; font-size: 12px; color: var(--paper-dim); letter-spacing: 0.04em; }
 
 .cv-sec { position: relative; z-index: 1; padding: 130px var(--gut) 40px; }
 .cv-sec-head { display: grid; grid-template-columns: repeat(4, 1fr); align-items: end; margin-bottom: 56px; }
@@ -1449,12 +1462,11 @@ body.paper .btn-link:hover { background: none; color: var(--paper); }
 .cv-foot { position: relative; z-index: 1; padding: 150px var(--gut) 0; overflow: hidden; }
 .cv-foot-row { display: grid; grid-template-columns: repeat(4, 1fr); align-items: end; margin-bottom: 40px; }
 .cv-foot-row p { grid-column: 1 / span 2; margin: 0; padding-left: 16px; font-size: 15px; line-height: 2; letter-spacing: 0.08em; }
-.cv-foot-row .btn { grid-column: 4; justify-self: end; font-size: 18px; padding: 16px 44px; }
 .cv-wordmark {
   font-family: var(--serif); font-weight: 900;
   font-size: 30vw; line-height: 0.82; letter-spacing: -0.02em;
   white-space: nowrap; text-align: center;
-  margin: 7vw -2vw -0.16em;
+  margin: 11vw -2vw -0.16em;
   transform: scaleY(1.22); transform-origin: bottom;
   user-select: none;
 }
@@ -1563,13 +1575,13 @@ body.paper .rail-btn.active.v-caution::after { background: #fff; }
     padding-top: 96px;
     grid-template-columns: 1fr;
     grid-template-rows: auto auto auto auto auto auto;
-    grid-template-areas: "quote" "face" "stmt" "act" "priv" "since";
+    grid-template-areas: "quote" "face" "stmt" "since" "scroll";
     min-height: 0;
   }
   .cv .face3d-wrap.cv-face { position: relative; grid-area: face; top: 0; right: 0; width: 100%; height: 62vw; margin: 8px 0; }
   .cv-quote, .cv-statement, .cv-actions, .cv-privacy, .cv-since { padding-left: 0; }
   .cv-since { padding: 26px 0 0; }
-  .cv-scroll { display: none; }
+  .cv-scroll { padding: 24px 0 0; }
   .cv-statement { font-size: 18px; letter-spacing: 0.08em; }
   .cv-sec { padding-top: 90px; }
   .cv-sec-head { grid-template-columns: 1fr; gap: 10px; margin-bottom: 36px; }
@@ -1585,7 +1597,7 @@ body.paper .rail-btn.active.v-caution::after { background: #fff; }
   .cv-flow span { display: none; }
   .cv-foot { padding-top: 100px; }
   .cv-foot-row { grid-template-columns: 1fr; gap: 20px; }
-  .cv-foot-row p, .cv-foot-row .btn { grid-column: 1; padding-left: 0; justify-self: start; }
+  .cv-foot-row p, .cv-foot-actions { grid-column: 1; padding-left: 0; justify-self: start; justify-content: flex-start; }
   body.paper .panel { padding: 20px 0 28px; }
   body.paper .viewport { position: relative; }
   body.paper .part-rail {
