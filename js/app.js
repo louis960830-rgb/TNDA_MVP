@@ -2303,13 +2303,13 @@
     const LIPS_I = [78, 191, 80, 81, 82, 13, 312, 311, 310, 415, 308, 324, 318, 402, 317, 14, 87, 178, 88, 95];
     const PART = {
       santing: { ids: AXIS, anchor: 151, name: "三停", sub: "上停・中停・下停" },
-      shape: { ids: OVAL_IDS, anchor: 454, name: "臉型", sub: "五行形相" },
+      shape: { ids: OVAL_IDS, anchor: [234, 454], name: "臉型", sub: "五行形相" },
       yintang: { ids: [9, 8, 168, 107, 336, 55, 285, 151, 108, 337, 65, 295], anchor: 9, name: "印堂", sub: "命宮" },
-      brow: { ids: [70, 63, 105, 66, 107, 55, 65, 52, 53, 46, 300, 293, 334, 296, 336, 285, 295, 282, 283, 276], anchor: 334, name: "眉", sub: "兄弟宮" },
-      eyes: { ids: [33, 246, 161, 160, 159, 158, 157, 173, 133, 155, 154, 153, 145, 144, 163, 7, 263, 466, 388, 387, 386, 385, 384, 398, 362, 382, 381, 380, 374, 373, 390, 249], anchor: 263, name: "眼", sub: "監察官" },
+      brow: { ids: [70, 63, 105, 66, 107, 55, 65, 52, 53, 46, 300, 293, 334, 296, 336, 285, 295, 282, 283, 276], anchor: [52, 282], name: "眉", sub: "兄弟宮" },
+      eyes: { ids: [33, 246, 161, 160, 159, 158, 157, 173, 133, 155, 154, 153, 145, 144, 163, 7, 263, 466, 388, 387, 386, 385, 384, 398, 362, 382, 381, 380, 374, 373, 390, 249], anchor: [33, 263], name: "眼", sub: "監察官" },
       nose: { ids: [168, 6, 197, 195, 5, 4, 1, 19, 94, 2, 98, 97, 326, 327, 129, 358, 49, 279, 48, 278, 64, 294, 219, 439, 45, 275, 220, 440], anchor: 4, name: "鼻", sub: "財帛宮" },
       philtrum: { ids: [2, 164, 0, 11, 12, 165, 391, 167, 393, 37, 267, 94], anchor: 164, name: "人中", sub: "鼻底到上唇" },
-      mouth: { ids: LIPS_O, anchor: 291, name: "嘴", sub: "出納官" },
+      mouth: { ids: LIPS_O, anchor: [61, 291], name: "嘴", sub: "出納官" },
       lips: { ids: LIPS_O.concat(LIPS_I), anchor: 17, name: "唇", sub: "上下唇厚薄" },
       chin: { ids: [152, 148, 176, 149, 150, 136, 172, 377, 400, 378, 379, 365, 397, 175, 199, 200, 18, 171, 396], anchor: 152, name: "下巴", sub: "地閣・北嶽" },
     };
@@ -2349,10 +2349,12 @@
         const on = show.includes(key);
         n.g.setAttribute("opacity", on ? 1 : 0);
         if (!on) return;
-        const p = face3d.project(PART[key].anchor);
-        if (!p) return;
-        const order = show.indexOf(key);
         const left = mode === "parts";   // 縮到右欄時，標註拉向左邊的部位清單
+        // 左右成對的部位：取靠標註那一側的點
+        const anc = [].concat(PART[key].anchor).map((i) => face3d.project(i)).filter(Boolean);
+        if (!anc.length) return;
+        const p = anc.reduce((a, b) => ((left ? b.x < a.x : b.x > a.x) ? b : a));
+        const order = show.indexOf(key);
         const ly = mode === "hero" ? H * (narrow ? 0.28 + order * 0.36 : 0.3 + order * 0.17) : p.y;
         const elbowX = left ? Math.min(p.x - 30, W * 0.2) : Math.max(p.x + 30, W * (narrow ? 0.74 : 0.7));
         const ex = left ? W * -0.12 : endX;

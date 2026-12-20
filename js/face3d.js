@@ -71,11 +71,10 @@
       c = pow(c, vec3(0.95));
       // 量測圖版：紙色的面，只留很淡的明暗，線與點另外畫
       if (uMono > 1.5) {
-        float lum = dot(base, vec3(0.3, 0.59, 0.11));
+        float lum = dot(vCol, vec3(0.3, 0.59, 0.11));
         vec3 paperC = vec3(0.945, 0.93, 0.894);
         float l = 0.84 + 0.16 * k + 0.05 * f;
-        c = lum < 0.2 ? vec3(0.09, 0.08, 0.07) : paperC * l;
-        if (!front) c = paperC * 0.8;
+        c = mix(vec3(0.07, 0.06, 0.05), paperC * l, smoothstep(0.03, 0.85, lum));
         gl_FragColor = vec4(c, 1.0);
         return;
       }
@@ -109,8 +108,28 @@
       { ids: D.EYE_B, rim: [0.17, 0.14, 0.12], core: [0.04, 0.032, 0.028], centerOf: 473 },
       { ids: D.MOUTH, rim: [0.30, 0.12, 0.10], core: [0.05, 0.02, 0.02], centerOf: null },
     ];
+    if (ink) {
+      // 量測圖版：眼白是紙色，瞳孔另外畫
+      fills[0].rim = fills[1].rim = [0.97, 0.96, 0.93];
+      fills[0].core = fills[1].core = [0.97, 0.96, 0.93];
+      fills[2].rim = [0.06, 0.05, 0.05]; fills[2].core = [0.02, 0.02, 0.02];   // 張嘴時看得到深色的口腔
+    }
     let nv = NB;
     for (const f of fills) { f.start = nv; nv += 1 + f.ids.length; }
+    // 量測圖版的長相細節：眉毛（深灰帶）、嘴唇（中灰帶）、瞳孔（墨點），讓臉比較像本人、說話時看得出嘴型
+    const strips = ink ? [
+      { top: [70, 63, 105, 66, 107], bot: [46, 53, 52, 65, 55], col: [0.2, 0.19, 0.18], lift: 0.012 },
+      { top: [300, 293, 334, 296, 336], bot: [276, 283, 282, 295, 285], col: [0.2, 0.19, 0.18], lift: 0.012 },
+      { top: [61, 185, 40, 39, 37, 0, 267, 269, 270, 409, 291], bot: [78, 191, 80, 81, 82, 13, 312, 311, 310, 415, 308], col: [0.55, 0.53, 0.5], lift: 0.006 },
+      { top: [61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291], bot: [78, 95, 88, 178, 87, 14, 317, 402, 318, 324, 308], col: [0.55, 0.53, 0.5], lift: 0.006 },
+    ] : [];
+    for (const st of strips) { st.start = nv; nv += st.top.length * 2; }
+    const IRIS_N = 18;
+    const irises = ink ? [
+      { eye: D.EYE_A, up: 159, lo: 145, inner: 133, outer: 33, k: 0 },
+      { eye: D.EYE_B, up: 386, lo: 374, inner: 362, outer: 263, k: 1 },
+    ] : [];
+    for (const ir of irises) { ir.start = nv; nv += 1 + IRIS_N; }
     const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3);
     const SKIN = [0.86, 0.80, 0.71];
     for (let i = 0; i < NB; i++) col.set(SKIN, i * 3);
@@ -118,8 +137,18 @@
       col.set(f.core, f.start * 3);
       f.ids.forEach((_, k) => col.set(f.rim, (f.start + 1 + k) * 3));
     }
+    for (const st of strips) for (let j = 0; j < st.top.length * 2; j++) col.set(st.col, (st.start + j) * 3);
+    for (const ir of irises) for (let j = 0; j <= IRIS_N; j++) col.set(j ? [0.08, 0.07, 0.06] : [0.02, 0.02, 0.02], (ir.start + j) * 3);
     const idx = [];
     for (const v of D.TRI) idx.push(v);
+    for (const st of strips) {
+      const n = st.top.length;
+      for (let j = 0; j < n - 1; j++) {
+        const t0 = st.start + j, t1 = st.start + j + 1, b0 = st.start + n + j, b1 = st.start + n + j + 1;
+        idx.push(t0, b0, t1, t1, b0, b1);
+      }
+    }
+    for (const ir of irises) for (let j = 0; j < IRIS_N; j++) idx.push(ir.start, ir.start + 1 + j, ir.start + 1 + ((j + 1) % IRIS_N));
     // 填色的三角形方向要和臉皮一致（用預設臉判斷：正面朝 +z）
     const dp = (i) => [D.DEF[i * 3], D.DEF[i * 3 + 1], D.DEF[i * 3 + 2]];
     for (const f of fills) {
@@ -184,17 +213,27 @@
     // ---------- 形狀 ----------
     const def = [];
     for (let i = 0; i < NB; i++) def.push([D.DEF[i * 3], D.DEF[i * 3 + 1], D.DEF[i * 3 + 2]]);
-    const target = normalizeLocal(def);   // 要顯示的形狀（局部座標）
-    const cur = target.map((p) => p.slice());
     let live = false, lastLiveAt = 0, iris = null;
 
-    function normalizeLocal(pts) {
-      let c = [0, 0, 0];
-      for (const p of pts) { c[0] += p[0]; c[1] += p[1]; c[2] += p[2]; }
-      c = c.map((v) => v / pts.length);
-      const s = 2.3 / (len(sub(pts[10], pts[152])) || 1);
-      return pts.map((p) => [(p[0] - c[0]) * s, (p[1] - c[1]) * s, (p[2] - c[2]) * s]);
+    // 用不會隨表情動的點（眼角、鼻樑）當基準：張嘴時下巴往下，整張臉不會跟著縮放或位移，嘴型才看得出來
+    const RIGID = [33, 133, 263, 362, 168, 6, 197];
+    const rigidCenter = (pts) => { const c = [0, 0, 0]; for (const i of RIGID) { c[0] += pts[i][0]; c[1] += pts[i][1]; c[2] += pts[i][2]; } return c.map((v) => v / RIGID.length); };
+    let SCALE = 1, OFF = [0, 0, 0];
+    function normParams(pts) {
+      return { c: rigidCenter(pts), s: SCALE / (len(sub(pts[263], pts[33])) || 1) };
     }
+    function applyNorm(p, P) { return [(p[0] - P.c[0]) * P.s - OFF[0], (p[1] - P.c[1]) * P.s - OFF[1], (p[2] - P.c[2]) * P.s - OFF[2]]; }
+    function normalizeLocal(pts) { const P = normParams(pts); return pts.map((p) => applyNorm(p, P)); }
+    {
+      // 大小與位置對齊原本的預設臉（額頭到下巴 2.3、置中）
+      SCALE = 2.3 * len(sub(def[263], def[33])) / (len(sub(def[10], def[152])) || 1);
+      const n = normalizeLocal(def);
+      const m = [0, 0, 0];
+      for (const p of n) { m[0] += p[0] / NB; m[1] += p[1] / NB; m[2] += p[2] / NB; }
+      OFF = m;
+    }
+    const target = normalizeLocal(def);   // 要顯示的形狀（局部座標）
+    const cur = target.map((p) => p.slice());
 
     /** 鏡頭資料：lm 為 0–1 的影像座標（已鏡像），W、H 為影像尺寸 */
     function setLandmarks(lm, W, H) {
@@ -207,20 +246,23 @@
       c = c.map((v) => v / NB);
       // 臉的座標系：x 從一眼外角到另一眼外角，y 從下巴到額頭，z 朝外；扣掉頭部轉向
       let x = nrm(sub(pts[263], pts[33]));
-      const up = sub(pts[10], pts[152]);
+      const up = sub(pts[10], pts[4]);   // 額頭到鼻頭：不受張嘴影響
       let y = nrm(sub(up, x.map((v) => v * dot(up, x))));
       let z = cross(x, y);
       if (dot(sub(pts[1], c), z) < 0) { x = x.map((v) => -v); z = z.map((v) => -v); }
       const local = pts.map((p) => { const d = sub(p, c); return [dot(d, x), dot(d, y), dot(d, z)]; });
-      const out = normalizeLocal(local);
-      for (let i = 0; i < NB; i++) target[i] = out[i];
-      // 瞳孔（有的話）：給眼睛填色的中心
+      const NP = normParams(local);
+      for (let i = 0; i < NB; i++) target[i] = applyNorm(local[i], NP);
+      // 瞳孔（有的話）：中心與半徑
       if (lm.length >= 478) {
-        const s = 2.3 / (len(sub(local[10], local[152])) || 1);
-        let lc = [0, 0, 0];
-        for (const p of local) { lc[0] += p[0]; lc[1] += p[1]; lc[2] += p[2]; }
-        lc = lc.map((v) => v / NB);
-        iris = [468, 473].map((i) => { const d = sub(P(i), c); const q = [dot(d, x), dot(d, y), dot(d, z)]; return [(q[0] - lc[0]) * s, (q[1] - lc[1]) * s, (q[2] - lc[2]) * s]; });
+        const toL = (i) => { const d = sub(P(i), c); return applyNorm([dot(d, x), dot(d, y), dot(d, z)], NP); };
+        iris = [[468, 469, 470, 471, 472], [473, 474, 475, 476, 477]].map(([ci, ...ring]) => {
+          const cc = toL(ci);
+          let r = 0;
+          for (const q of ring) { const p = toL(q); r += Math.hypot(p[0] - cc[0], p[1] - cc[1]) / ring.length; }
+          cc.r = r;
+          return cc;
+        });
       }
       live = true;
       lastLiveAt = performance.now();
@@ -331,7 +373,7 @@
       if (canvas.offsetParent === null) return; // 封面收起來後不畫
       if (live && now - lastLiveAt > 1500) clearLive(); // 鏡頭沒抓到臉一陣子，回到預設臉
       // 平滑地朝目標形狀移動
-      const k = live ? 0.55 : 0.12;
+      const k = live ? 0.82 : 0.12;   // 鏡頭模式幾乎直接跟上，表情才靈敏
       for (let i = 0; i < NB; i++) {
         const c = cur[i], t = target[i];
         c[0] += (t[0] - c[0]) * k; c[1] += (t[1] - c[1]) * k; c[2] += (t[2] - c[2]) * k;
@@ -361,6 +403,38 @@
         f.ids.forEach((i, kk) => pos.set([cur[i][0], cur[i][1], cur[i][2] - 0.004], (f.start + 1 + kk) * 3));
       }
       computeNormals();
+      // 眉毛、嘴唇帶：複製對應點的位置，往外推一點避免和臉皮重疊
+      const fl0 = nor[151 * 3 + 2] >= 0 ? 1 : -1;
+      for (const st of strips) {
+        const n = st.top.length, lift = st.lift * fl0;
+        st.top.concat(st.bot).forEach((i, j) => {
+          const q = cur[i];
+          pos.set([q[0] + nor[i * 3] * lift, q[1] + nor[i * 3 + 1] * lift, q[2] + nor[i * 3 + 2] * lift], (st.start + j) * 3);
+          nor.set([nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2]], (st.start + j) * 3);
+        });
+        void n;
+      }
+      // 瞳孔：圓盤，閉眼時跟著眼皮壓扁
+      for (const ir of irises) {
+        let cx = 0, cy = 0, cz = 0;
+        for (const i of ir.eye) { cx += cur[i][0]; cy += cur[i][1]; cz += cur[i][2]; }
+        cx /= ir.eye.length; cy /= ir.eye.length; cz /= ir.eye.length;
+        const ew = len(sub(cur[ir.outer], cur[ir.inner]));
+        let r = ew * 0.21;
+        if (iris && iris[ir.k]) { cx = iris[ir.k][0]; cy = iris[ir.k][1]; r = Math.min(ew * 0.3, iris[ir.k].r || r); }
+        const top = cur[ir.up][1], bot = cur[ir.lo][1];
+        const gap = Math.max(0, top - bot);
+        const ry = Math.min(r, gap * 0.5);
+        const my = Math.min(top - ry, Math.max(bot + ry, cy));
+        const z = cz + 0.03;
+        const nn = [nor[ir.up * 3], nor[ir.up * 3 + 1], nor[ir.up * 3 + 2]];
+        pos.set([cx, my, z], ir.start * 3); nor.set(nn, ir.start * 3);
+        for (let j = 0; j < IRIS_N; j++) {
+          const a = (j / IRIS_N) * Math.PI * 2;
+          pos.set([cx + Math.cos(a) * r, my + Math.sin(a) * ry, z], (ir.start + 1 + j) * 3);
+          nor.set(nn, (ir.start + 1 + j) * 3);
+        }
+      }
       // 方向：正面的法向應該朝外，網格被鏡像時翻轉
       const flip = nor[151 * 3 + 2] >= 0 ? 1 : -1;
       if (live) expression();
