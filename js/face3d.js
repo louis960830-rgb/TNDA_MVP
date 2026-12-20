@@ -331,7 +331,8 @@
       const y = R[1] * p[0] + R[5] * p[1] + R[9] * p[2];
       const z = R[2] * p[0] + R[6] * p[1] + R[10] * p[2] - 5.6;
       const cx = P[0] * x, cy = P[5] * y, cw = -z;
-      const r = canvas.getBoundingClientRect();
+      // 用版面尺寸（不含 CSS 縮放）：臉縮到右欄時，墨線和標註才會對齊
+      const r = { width: canvas.clientWidth, height: canvas.clientHeight };
       const n = [nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2]];
       const nz = R[2] * n[0] + R[6] * n[1] + R[10] * n[2];
       const fl = nor[151 * 3 + 2] >= 0 ? 1 : -1;
