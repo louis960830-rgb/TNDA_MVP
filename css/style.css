@@ -1389,6 +1389,9 @@ body.paper .btn-link:hover { background: none; color: var(--paper); }
 .cv .face3d-wrap::before { display: none; }
 .cv .face3d-ui { bottom: 2%; }
 .cv .face3d-status { color: var(--paper-dim); font-family: var(--latin); }
+.cv-photo { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
+.cv-face.photo-on .cv-photo { display: block; }
+.cv-face.photo-on #face3d { display: none; }
 .cv-anno { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .cv-anno line, .cv-anno polyline { stroke: var(--paper); stroke-width: 1; fill: none; }
 .cv-anno circle { fill: var(--cinnabar); }
@@ -1505,7 +1508,7 @@ body.paper .btn-link:hover { background: none; color: var(--paper); }
 .cv-flow li:hover:not(.l) span, .cv-flow li:hover:not(.l)::before { color: rgba(255, 255, 255, 0.85); }
 
 .cv-foot { position: relative; z-index: 1; padding: 150px var(--gut) 0; overflow: hidden; }
-.cv-foot-row { display: grid; grid-template-columns: repeat(4, 1fr); align-items: end; margin-bottom: 40px; }
+.cv-foot-row { position: relative; z-index: 2; display: grid; grid-template-columns: repeat(4, 1fr); align-items: end; margin-bottom: 40px; }
 .cv-foot-row p { grid-column: 1 / span 2; margin: 0; padding-left: 16px; font-size: 15px; line-height: 2; letter-spacing: 0.08em; }
 .cv-wordmark {
   font-family: var(--serif); font-weight: 900;
@@ -1514,6 +1517,7 @@ body.paper .btn-link:hover { background: none; color: var(--paper); }
   margin: 11vw -2vw -0.16em;
   transform: scaleY(1.22); transform-origin: bottom;
   user-select: none;
+  pointer-events: none;   /* 放大後會往上蓋到按鈕，不能吃掉點擊 */
 }
 
 /* ---------- 主畫面（紙本） ---------- */
