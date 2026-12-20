@@ -1389,9 +1389,6 @@ body.paper .btn-link:hover { background: none; color: var(--paper); }
 .cv .face3d-wrap::before { display: none; }
 .cv .face3d-ui { bottom: 2%; }
 .cv .face3d-status { color: var(--paper-dim); font-family: var(--latin); }
-.cv-photo { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
-.cv-face.photo-on .cv-photo { display: block; }
-.cv-face.photo-on #face3d { display: none; }
 .cv-anno { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .cv-anno line, .cv-anno polyline { stroke: var(--paper); stroke-width: 1; fill: none; }
 .cv-anno circle { fill: var(--cinnabar); }

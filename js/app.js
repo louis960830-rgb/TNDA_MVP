@@ -294,132 +294,6 @@
   if (location.hash === "#debug") window.__face3d = face3d;
   let coverLive = false, coverRaf = 0;
 
-  // ---------- 封面：開鏡頭後改成你本人的即時影像（真的皮膚、真的頭髮），上面疊 478 個量測點 ----------
-  // 用人像分割把你從背景裡切出來；分割模型還沒載好、或沒有鏡頭時，維持 3D 量測圖臉
-  const PERSON_SEG_URL = "https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite";
-  const coverPhoto = (() => {
-    const wrap = $("face3d-wrap");
-    if (!wrap) return null;
-    const cv = document.createElement("canvas");
-    cv.className = "cv-photo";
-    cv.setAttribute("aria-hidden", "true");
-    wrap.insertBefore(cv, $("cv-anno"));
-    const c = cv.getContext("2d");
-    const off = document.createElement("canvas"), oc = off.getContext("2d");
-    const mk = document.createElement("canvas"), mc = mk.getContext("2d");
-    let seg = null, segLoading = false, ready = false, active = false;
-    let lmNow = null, crop = null, maskData = null, hi = new Set(), hiAmt = 0;
-    const conns = () => (S.vision && S.vision.FaceLandmarker && S.vision.FaceLandmarker.FACE_LANDMARKS_TESSELATION) || [];
-
-    async function loadSeg() {
-      if (seg || segLoading || !S.vision || !S.vision.ImageSegmenter || !S.fileset) return;
-      segLoading = true;
-      const opts = (delegate) => ({
-        baseOptions: { modelAssetPath: PERSON_SEG_URL, delegate },
-        runningMode: "VIDEO", outputCategoryMask: false, outputConfidenceMasks: true,
-      });
-      try {
-        seg = await S.vision.ImageSegmenter.createFromOptions(S.fileset, opts("GPU"))
-          .catch(() => S.vision.ImageSegmenter.createFromOptions(S.fileset, opts("CPU")));
-      } catch (e) { console.warn("人像分割載入失敗，封面維持 3D 臉", e); }
-      segLoading = false;
-    }
-
-    function size() {
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
-      const W = Math.round(wrap.clientWidth * dpr), H = Math.round(wrap.clientHeight * dpr);
-      if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
-      return { W, H, dpr };
-    }
-
-    /** 每一格：lm 是已鏡像的 0–1 座標 */
-    function update(lm, now) {
-      if (!lm) return;
-      lmNow = lm;
-      if (!seg) { loadSeg(); return; }
-      const vw = video.videoWidth || 1280, vh = video.videoHeight || 720;
-      // 人像遮罩
-      try {
-        seg.segmentForVideo(video, now, (res) => {
-          const m = res && res.confidenceMasks && res.confidenceMasks[0];
-          if (!m) return;
-          const a = m.getAsFloat32Array(), mw = m.width, mh = m.height;
-          if (mk.width !== mw || mk.height !== mh) { mk.width = mw; mk.height = mh; maskData = mc.createImageData(mw, mh); }
-          const d = maskData.data;
-          for (let i = 0; i < a.length; i++) {
-            const t = Math.min(1, Math.max(0, (a[i] - 0.25) / 0.5));
-            const prev = d[i * 4 + 3] / 255;
-            d[i * 4 + 3] = (prev * 0.35 + t * t * (3 - 2 * t) * 0.65) * 255;   // 稍微平滑，邊緣不閃
-          }
-          mc.putImageData(maskData, 0, 0);
-          ready = true;
-        });
-      } catch (e) { return; }
-      if (!ready) return;
-      if (!active) { active = true; wrap.classList.add("photo-on"); }
-      const { W, H } = size();
-      // 取景：以鼻樑為中心，額頭到下巴的 2.6 倍高，頭髮和肩膀都放得進來；位置平滑跟隨
-      const P = (i) => ({ x: lm[i].x * vw, y: lm[i].y * vh });
-      const fh = Math.hypot(P(10).x - P(152).x, P(10).y - P(152).y);
-      const ch = fh * 2.6, cw = ch * (W / H);
-      const tx = P(168).x - cw / 2, ty = P(168).y - ch * 0.45;
-      if (!crop) crop = { x: tx, y: ty, w: cw, h: ch };
-      const k = 0.35;
-      crop.x += (tx - crop.x) * k; crop.y += (ty - crop.y) * k; crop.w += (cw - crop.w) * k; crop.h += (ch - crop.h) * k;
-      // 鏡像的影像，套上遮罩
-      if (off.width !== vw || off.height !== vh) { off.width = vw; off.height = vh; }
-      oc.save();
-      oc.globalCompositeOperation = "source-over";
-      oc.clearRect(0, 0, vw, vh);
-      oc.setTransform(-1, 0, 0, 1, vw, 0);
-      oc.filter = "grayscale(1) contrast(1.18) brightness(1.04)";
-      oc.drawImage(video, 0, 0, vw, vh);
-      oc.filter = "none";
-      oc.globalCompositeOperation = "destination-in";
-      oc.filter = "blur(1.5px)";
-      oc.drawImage(mk, 0, 0, vw, vh);   // 遮罩是鏡像前的方向，一起鏡像
-      oc.restore();
-      c.clearRect(0, 0, W, H);
-      c.drawImage(off, crop.x, crop.y, crop.w, crop.h, 0, 0, W, H);
-      // 疊上量測網格與點
-      const sx = W / crop.w, sy = H / crop.h;
-      const X = (i) => (lm[i].x * vw - crop.x) * sx, Y = (i) => (lm[i].y * vh - crop.y) * sy;
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
-      c.lineWidth = 0.6 * dpr;
-      c.strokeStyle = "rgba(241,237,228,0.28)";
-      c.beginPath();
-      for (const e of conns()) { c.moveTo(X(e.start), Y(e.start)); c.lineTo(X(e.end), Y(e.end)); }
-      c.stroke();
-      c.fillStyle = "rgba(241,237,228,0.75)";
-      const r = 1.1 * dpr;
-      for (let i = 0; i < 468; i++) { c.fillRect(X(i) - r / 2, Y(i) - r / 2, r, r); }
-      hiAmt += ((hi.size ? 1 : 0) - hiAmt) * 0.15;
-      if (hi.size && hiAmt > 0.02) {
-        c.strokeStyle = `rgba(214,58,46,${0.95 * hiAmt})`;
-        c.lineWidth = 1.4 * dpr;
-        c.beginPath();
-        for (const e of conns()) if (hi.has(e.start) && hi.has(e.end)) { c.moveTo(X(e.start), Y(e.start)); c.lineTo(X(e.end), Y(e.end)); }
-        c.stroke();
-        c.fillStyle = `rgba(214,58,46,${hiAmt})`;
-        for (const i of hi) { c.beginPath(); c.arc(X(i), Y(i), 2.6 * dpr, 0, 7); c.fill(); }
-      }
-      if (window.__coverAnno) window.__coverAnno();
-    }
-    return {
-      update,
-      get active() { return active; },
-      setHighlight(ids) { hi = new Set(ids || []); },
-      project(i) {
-        if (!active || !lmNow || !crop || !lmNow[i]) return null;
-        const vw = video.videoWidth || 1280, vh = video.videoHeight || 720;
-        return { x: (lmNow[i].x * vw - crop.x) * (wrap.clientWidth / crop.w), y: (lmNow[i].y * vh - crop.y) * (wrap.clientHeight / crop.h), facing: true };
-      },
-      stop() { active = false; wrap.classList.remove("photo-on"); },
-      _setSeg(x) { seg = x; },
-    };
-  })();
-  if (location.hash === "#debug") window.__coverPhoto = coverPhoto;
-
   /** 封面一打開就自動開鏡頭，讓 3D 臉跟著使用者的臉形與表情；沒有鏡頭或被拒絕時，安靜地維持預設臉 */
   async function startCoverLive() {
     if (!face3d || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
@@ -442,11 +316,7 @@
       if (video.readyState < 2 || !S.landmarker || S.runningMode !== "VIDEO") return;
       const res = S.landmarker.detectForVideo(video, now);
       const lm = res.faceLandmarks && res.faceLandmarks[0];
-      if (lm) {
-        const ml = M.mirrorLandmarks(lm);
-        face3d.setLandmarks(ml, video.videoWidth || 1280, video.videoHeight || 720);
-        if (coverPhoto) coverPhoto.update(ml, now);
-      }
+      if (lm) face3d.setLandmarks(M.mirrorLandmarks(lm), video.videoWidth || 1280, video.videoHeight || 720);
     };
     coverRaf = requestAnimationFrame(loop);
   }
@@ -2481,8 +2351,7 @@
         if (!on) return;
         const left = mode === "parts";   // 縮到右欄時，標註拉向左邊的部位清單
         // 左右成對的部位：取靠標註那一側的點
-        const srcP = coverPhoto && coverPhoto.active ? coverPhoto : face3d;
-        const anc = [].concat(PART[key].anchor).map((i) => srcP.project(i)).filter(Boolean);
+        const anc = [].concat(PART[key].anchor).map((i) => face3d.project(i)).filter(Boolean);
         if (!anc.length) return;
         const p = anc.reduce((a, b) => ((left ? b.x < a.x : b.x > a.x) ? b : a));
         const order = show.indexOf(key);
@@ -2509,7 +2378,6 @@
       active = key;
       items.forEach((li) => li.classList.toggle("on", li.dataset.icon === key));
       face3d.setHighlight(key ? PART[key].ids : null);
-      if (coverPhoto) coverPhoto.setHighlight(key ? PART[key].ids : null);
     }
     function onScroll() {
       if (window.innerWidth <= 860) { mode = "hero"; introEl.classList.remove("at-parts", "at-after"); return; }
