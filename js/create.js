@@ -28,7 +28,18 @@
   };
   const getGender = seg("cr-gender"), getAge = seg("cr-age");
 
+  let busy = false;
   function generate() {
+    if (busy) return;
+    busy = true;
+    const paper = canvas.parentElement;
+    paper.classList.add("busy");
+    // 先讓「刻版中」畫出來，再做重的繪圖，按鈕才不會像當掉
+    requestAnimationFrame(() => setTimeout(() => {
+      try { generateNow(); } finally { paper.classList.remove("busy"); busy = false; }
+    }, 0));
+  }
+  function generateNow() {
     const text = $("cr-fate").value.trim();
     const parsed = F.parse(text);
     const keys = [...new Set([...parsed.traits, ...chosen])];

@@ -200,6 +200,24 @@
     if (closed) ctx.closePath();
   }
 
+  // 紙的紋理每張都一樣，只做一次
+  let PAPER_CACHE = null;
+  function paperTexture(W, H) {
+    if (PAPER_CACHE && PAPER_CACHE.width === W) return PAPER_CACHE;
+    const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+    const o = cv.getContext("2d"), r = mulberry32(20261229);
+    o.fillStyle = PAPER; o.fillRect(0, 0, W, H);
+    const dark = new Path2D(), light = new Path2D(), fib = new Path2D();
+    for (let i = 0; i < 5000; i++) (r() < 0.5 ? dark : light).rect(r() * W, r() * H, 1 + r() * 2, 1);
+    o.fillStyle = "rgba(120,96,60,0.09)"; o.fill(dark); o.fillStyle = "rgba(255,250,235,0.09)"; o.fill(light);
+    for (let i = 0; i < 140; i++) { const x = r() * W, y = r() * H; fib.moveTo(x, y); fib.quadraticCurveTo(x + (r() - 0.5) * 30, y + 10, x + (r() - 0.5) * 40, y + 20 + r() * 20); }
+    o.strokeStyle = "rgba(120,96,60,0.08)"; o.lineWidth = 0.6; o.stroke(fib);
+    const vg = o.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H * 0.75);
+    vg.addColorStop(0, "rgba(120,90,50,0)"); vg.addColorStop(1, "rgba(120,90,50,0.16)");
+    o.fillStyle = vg; o.fillRect(0, 0, W, H);
+    PAPER_CACHE = cv; return cv;
+  }
+
   function makeTools(ctx, rng) {
     const noise = (() => { const g = []; for (let i = 0; i < 256; i++) g.push(rng()); return (x) => { const i = Math.floor(x), f = x - i; const a = g[i & 255], b = g[(i + 1) & 255]; return a + (b - a) * f * f * (3 - 2 * f); }; })();
     /** 有粗細變化、邊緣微抖的墨線（像刻刀刻出來的） */
@@ -222,26 +240,33 @@
     }
     /** 在目前的裁切範圍內排線：density(x,y) 0–1 決定線的粗細，越暗越粗；dark 時再交叉排一層 */
     function hatch(bbox, angle, spacing, density, maxW, cross) {
+      // 把線段依粗細分成幾桶，每桶只描一次，比逐段 stroke 快很多
+      const NB = 10, buckets = [];
+      for (let i = 0; i < NB; i++) buckets.push(new Path2D());
       const ca = Math.cos(angle), sa = Math.sin(angle);
       const cx = (bbox.x0 + bbox.x1) / 2, cy = (bbox.y0 + bbox.y1) / 2;
       const R = Math.hypot(bbox.x1 - bbox.x0, bbox.y1 - bbox.y0) / 2;
       for (let off = -R; off <= R; off += spacing) {
         const jitter = (rng() - 0.5) * spacing * 0.25;
-        let prev = null;
-        for (let s = -R; s <= R; s += 3) {
+        let px = 0, py = 0, has = false;
+        for (let s = -R; s <= R; s += 4) {
           const x = cx + ca * s - sa * (off + jitter), y = cy + sa * s + ca * (off + jitter);
-          if (x < bbox.x0 || x > bbox.x1 || y < bbox.y0 || y > bbox.y1) { prev = null; continue; }
+          if (x < bbox.x0 || x > bbox.x1 || y < bbox.y0 || y > bbox.y1) { has = false; continue; }
           let d = density(x, y);
           if (cross) d = (d - cross) / (1 - cross);
           if (d > 0.025) {
-            if (prev) {
-              ctx.lineWidth = Math.max(0.35, maxW * d * (0.85 + 0.3 * noise(s * 0.05 + off)));
-              ctx.beginPath(); ctx.moveTo(prev.x, prev.y); ctx.lineTo(x, y); ctx.stroke();
+            if (has) {
+              const w = d * (0.85 + 0.3 * noise(s * 0.05 + off));
+              const k = Math.min(NB - 1, Math.floor(w * NB));
+              buckets[k].moveTo(px, py); buckets[k].lineTo(x, y);
             }
-            prev = { x, y };
-          } else prev = null;
+            px = x; py = y; has = true;
+          } else has = false;
         }
       }
+      ctx.lineCap = "butt";
+      for (let k = 0; k < NB; k++) { ctx.lineWidth = Math.max(0.35, maxW * (k + 0.5) / NB); ctx.stroke(buckets[k]); }
+      ctx.lineCap = "round";
     }
     return { stroke, hatch, noise };
   }
@@ -364,7 +389,7 @@
       for (const s of [1, -1]) {
         const lock = [{ x: X(skullHW * 0.98, s), y: G.y0 - 20 }, { x: X(skullHW * 1.08 * flare, s), y: G.noseY }, { x: X(skullHW * 1.12 * flare, s), y: G.chinY + 40 },
           { x: X(skullHW * 1.0 * flare, s), y: len - 40 }, { x: X(skullHW * 0.82, s), y: len }, { x: X(neckW + 18, s), y: len - 60 },
-          { x: X(neckW + 6, s), y: G.chinY + 40 }, { x: X(G.cheekHW * 0.96, s), y: G.noseY }];
+          { x: X(neckW + 6, s), y: G.chinY + 40 }, { x: X(G.jawHW * 0.9, s), y: G.chinY - 30 }, { x: X(G.cheekHW * 0.98, s), y: G.noseY }];
         const shp = catmull(lock, true, 8);
         path(c, shp, true); c.fill();
         c.save(); path(c, shp, true); c.clip(); c.globalCompositeOperation = "destination-out";
@@ -397,7 +422,7 @@
       T.stroke([{ x: ex + ew * 0.25 * s, y: top + 14 }, { x: ex + ew * 0.6 * s, y: top + (bot - top) * 0.35 }, { x: ex + ew * 0.35 * s, y: top + (bot - top) * 0.62 }], 2.2, 1.4);
       if (p.earLobe > 0.6) T.stroke([{ x: ex + ew * 0.2 * s, y: bot - 14 }, { x: ex + ew * 0.42 * s, y: bot - 4 }], 1.6, 1.2);
     };
-    side(earDraw);
+    if (face.hair !== "long") side(earDraw);
 
     // 明暗：光從右上照來，左側與凹處用排線
     const eyeOut = [];
@@ -683,18 +708,17 @@
     // ---- 木刻的斑駁：墨色不均、刀痕 ----
     c.save();
     c.globalCompositeOperation = "destination-out";
-    for (let i = 0; i < 2600; i++) { c.globalAlpha = 0.25 + rng() * 0.5; const s = 0.6 + rng() * 1.6; c.fillRect(rng() * W, rng() * H, s, s); }
+    const specks = [new Path2D(), new Path2D(), new Path2D()];
+    for (let i = 0; i < 2600; i++) { const s = 0.6 + rng() * 1.6; specks[Math.floor(rng() * 3)].rect(rng() * W, rng() * H, s, s); }
+    specks.forEach((sp, i) => { c.globalAlpha = 0.3 + i * 0.2; c.fill(sp); });
     c.globalAlpha = 0.18; c.lineWidth = 0.8;
-    for (let i = 0; i < 60; i++) { const y = rng() * H, x = rng() * W; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 60 + rng() * 140, y + (rng() - 0.5) * 6); c.stroke(); }
+    const scr = new Path2D();
+    for (let i = 0; i < 60; i++) { const y = rng() * H, x = rng() * W; scr.moveTo(x, y); scr.lineTo(x + 60 + rng() * 140, y + (rng() - 0.5) * 6); }
+    c.stroke(scr);
     c.restore();
 
     // ---- 紙 ----
-    out.fillStyle = PAPER; out.fillRect(0, 0, W, H);
-    for (let i = 0; i < 5000; i++) { out.fillStyle = `rgba(${rng() < 0.5 ? "120,96,60" : "255,250,235"},${0.05 + rng() * 0.08})`; out.fillRect(rng() * W, rng() * H, 1 + rng() * 2, 1); }
-    for (let i = 0; i < 140; i++) { out.strokeStyle = "rgba(120,96,60,0.08)"; out.lineWidth = 0.6; out.beginPath(); const x = rng() * W, y = rng() * H; out.moveTo(x, y); out.quadraticCurveTo(x + (rng() - 0.5) * 30, y + 10, x + (rng() - 0.5) * 40, y + 20 + rng() * 20); out.stroke(); }
-    const vg = out.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H * 0.75);
-    vg.addColorStop(0, "rgba(120,90,50,0)"); vg.addColorStop(1, "rgba(120,90,50,0.16)");
-    out.fillStyle = vg; out.fillRect(0, 0, W, H);
+    out.drawImage(paperTexture(W, H), 0, 0);
     out.save(); out.beginPath(); out.rect(38, 38, W - 76, H - 76); out.clip();
     out.globalAlpha = 0.94; out.drawImage(layer, 0, 0); out.globalAlpha = 1;
     out.restore();
