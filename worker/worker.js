@@ -6,7 +6,7 @@
  *
  * 需要的設定（Cloudflare → Worker → Settings → Variables and Secrets）：
  *   GEMINI_API_KEY   （Secret）你的 Gemini 金鑰
- *   GEMINI_MODEL     （選填，Text）預設 gemini-3.5-flash-lite
+ *   GEMINI_MODEL     （選填，Text）預設 gemini-3.5-flash-lite；忙線時會自動改用其他模型
  */
 
 const ALLOWED_ORIGINS = [
@@ -105,7 +105,8 @@ export default {
     if (!text) return json({ error: "沒有內容" }, 400, origin);
     text = text.slice(0, 300);
 
-    const model = env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+    // 模型忙線（503）或額度滿（429）時，自動換下一個模型再試
+    const models = [env.GEMINI_MODEL || "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.8-flash"];
     const body = {
       systemInstruction: { parts: [{ text: PROMPT }] },
       contents: [{ role: "user", parts: [{ text: `角色描述：${text}` }] }],
@@ -114,14 +115,19 @@ export default {
       safetySettings: ["HARM_CATEGORY_HARASSMENT", "HARM_CATEGORY_HATE_SPEECH", "HARM_CATEGORY_SEXUALLY_EXPLICIT", "HARM_CATEGORY_DANGEROUS_CONTENT"]
         .map((category) => ({ category, threshold: "BLOCK_ONLY_HIGH" })),
     };
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
-      body: JSON.stringify(body),
-    });
+    let r, msg = "";
+    for (const model of [...new Set(models)]) {
+      r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+        body: JSON.stringify(body),
+      });
+      if (r.ok) break;
+      msg = await r.text();
+      if (![429, 500, 503, 404].includes(r.status)) break;
+    }
     if (!r.ok) {
-      const msg = await r.text();
-      return json({ error: r.status === 429 ? "AI 這分鐘被問太多次了，稍等一下再試" : "AI 沒有回應", status: r.status, detail: msg.slice(0, 300) }, 502, origin);
+      return json({ error: r.status === 429 ? "AI 這分鐘被問太多次了，稍等一下再試" : "AI 現在太忙，稍等一下再試", status: r.status, detail: msg.slice(0, 300) }, 502, origin);
     }
     const data = await r.json();
     const out = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
