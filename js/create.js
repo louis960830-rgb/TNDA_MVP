@@ -29,6 +29,29 @@
   const getGender = seg("cr-gender"), getAge = seg("cr-age");
 
   let busy = false;
+  // 邊打字邊顯示讀到了什麼，讓使用者知道寫的字有用
+  const readEl = $("cr-read");
+  const GL = { m: "男", f: "女" }, AL = { teen: "少年", young: "青年", mid: "中年", old: "老年" };
+  function showRead() {
+    const text = $("cr-fate").value.trim();
+    const P = F.parse(text);
+    chipsEl.querySelectorAll(".cr-chip").forEach((b) => b.classList.toggle("txt", P.traits.includes(b.dataset.k)));
+    if (!text) { readEl.innerHTML = ""; return; }
+    const parts = [];
+    for (const k of P.traits) {
+      const t = F.TRAITS.find((x) => x.key === k);
+      const ph = P.hits.filter((h) => h.key === k).sort((a, b) => b.phrase.length - a.phrase.length)[0];
+      parts.push(`<span class="cr-read-hit"><q>${ph ? ph.phrase : ""}</q>→<b>${t.label}</b></span>`);
+    }
+    if (P.gender) parts.push(`<span class="cr-read-hit">性別<b>${GL[P.gender]}</b></span>`);
+    if (P.age) parts.push(`<span class="cr-read-hit">年紀<b>${AL[P.age]}</b></span>`);
+    readEl.innerHTML = parts.length
+      ? `<span class="cr-read-k">從你寫的讀到</span>${parts.join("")}`
+      : `<span class="cr-read-k none">還沒讀到相書對得上的命運</span><span class="cr-read-tip">試著寫時間＋好壞，例如「小時候很窮」「後來當上大官」「最後孤單死去」，或寫個性、職業：殺手、騙子、將軍、溫柔、花心…</span>`;
+  }
+  let rt = 0;
+  $("cr-fate").addEventListener("input", () => { clearTimeout(rt); rt = setTimeout(showRead, 150); });
+
   function generate() {
     if (busy) return;
     busy = true;
@@ -88,7 +111,8 @@
   modal.addEventListener("click", (e) => { if (e.target === modal) modal.hidden = true; });
 
   // 一進來先示範一張
-  $("cr-fate").value = "少年得志，晚年孤寒，心狠手辣的奸臣";
+  $("cr-fate").value = "他小時候家裡很窮，後來靠陰謀當上大官，最後孤單死去";
+  showRead();
   const start = () => generate();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(start); else start();
   if (location.hash === "#debug") window.__cr = { generate, F };

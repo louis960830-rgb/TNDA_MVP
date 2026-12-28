@@ -88,3 +88,15 @@ body.cr { min-height: 100vh; overflow-x: hidden; }
   .cr-panel { grid-column: 1; padding: 28px 0 0; }
   .cr-nav a, .cr-nav span { padding: 8px 10px; font-size: 13px; }
 }
+
+.cr-read { margin-top: 12px; min-height: 28px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; font-size: 14px; }
+.cr-read-k { font-size: 11px; font-weight: 700; letter-spacing: 0.3em; color: var(--cinnabar); }
+.cr-read-k.none { color: var(--paper-dim); }
+.cr-read-tip { flex-basis: 100%; color: var(--paper-dim); line-height: 1.8; }
+.cr-read-hit { padding: 3px 10px; background: rgba(184, 50, 42, 0.08); border-left: 2px solid var(--cinnabar); }
+.cr-read-hit q { quotes: "「" "」"; color: var(--paper-dim); }
+.cr-read-hit b { margin-left: 4px; font-weight: 700; }
+.cr-label-chips { margin-top: 26px; }
+.cr-label-chips span { margin-left: 12px; letter-spacing: 0.1em; font-weight: 500; color: var(--cinnabar); }
+.cr-chip.txt { border-color: var(--cinnabar); box-shadow: inset 0 0 0 1px var(--cinnabar); }
+.cr-chip.txt.on { background: var(--cinnabar); color: #fff; }

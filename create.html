@@ -7,8 +7,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&family=Noto+Serif+TC:wght@500;700;900&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=20261229-2">
-  <link rel="stylesheet" href="css/create.css?v=20261229-2">
+  <link rel="stylesheet" href="css/style.css?v=20261229-3">
+  <link rel="stylesheet" href="css/create.css?v=20261229-3">
 </head>
 <body class="paper cr">
   <div class="cv-grid" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
@@ -38,8 +38,11 @@
       <input class="cr-input" id="cr-name" maxlength="8" placeholder="例如：沈默">
 
       <label class="cr-label" for="cr-fate">角色的命運</label>
-      <textarea class="cr-input cr-fate" id="cr-fate" rows="3" placeholder="例如：少年得志、中年發達，卻晚年孤寒，兄弟緣薄的奸臣"></textarea>
+      <textarea class="cr-input cr-fate" id="cr-fate" rows="3" placeholder="用自己的話寫，例如：她小時候被遺棄，長大後成了花魁，最後嫁給將軍"></textarea>
 
+      <div class="cr-read" id="cr-read" aria-live="polite"></div>
+
+      <p class="cr-label cr-label-chips">也可以直接點命運<span>紅框是從你寫的字讀到的</span></p>
       <div class="cr-chips" id="cr-chips"></div>
 
       <div class="cr-opts">
@@ -79,8 +82,8 @@
     </div>
   </div>
 
-  <script src="js/sources.js?v=20261229-2"></script>
-  <script src="js/fateface.js?v=20261229-2"></script>
-  <script src="js/create.js?v=20261229-2"></script>
+  <script src="js/sources.js?v=20261229-3"></script>
+  <script src="js/fateface.js?v=20261229-3"></script>
+  <script src="js/create.js?v=20261229-3"></script>
 </body>
 </html>
