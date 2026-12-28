@@ -1761,3 +1761,23 @@ body.paper .morph-repair { border-radius: 0; background: rgba(184, 50, 42, 0.08)
 body.paper .tl-seg { border-radius: 0; }
 body.paper .quote { border-left-color: var(--cinnabar); }
 body.paper .quote .cite { color: var(--paper-dim); }
+
+/* 封面 03：角色相譜入口 */
+.cv-create-body { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: center; }
+.cv-create-card { grid-column: 1 / span 2; display: block; padding: 0 22px 0 16px; }
+.cv-create-card canvas { display: block; width: min(100%, 480px); margin: 0 auto; aspect-ratio: 1000 / 1400; background: #efe6d3; box-shadow: 0 18px 40px rgba(20, 18, 16, 0.18); transition: transform 0.3s ease; }
+.cv-create-card:hover canvas { transform: translateY(-6px) rotate(-0.6deg); }
+.cv-create-text { grid-column: 3 / span 2; padding: 0 16px 0 22px; }
+.cv-create-text h3 { margin: 0 0 18px; font-family: var(--serif); font-weight: 900; font-size: clamp(40px, 4.4vw, 68px); letter-spacing: 0.12em; line-height: 1; }
+.cv-create-text p { font-size: 16px; line-height: 1.9; max-width: 28em; }
+.cv-create-text .btn { margin-top: 14px; }
+@media (max-width: 960px) {
+  .cv-create-body { grid-template-columns: 1fr; }
+  .cv-create-card, .cv-create-text { grid-column: 1; padding: 0; }
+  .cv-create-text { padding-top: 28px; }
+}
+.cv-top-r { display: flex; align-items: center; gap: 6px; }
+.cv-top-link { display: inline-flex; align-items: center; height: 52px; padding: 0 20px; background: var(--paper); color: var(--ink); font-family: var(--serif); font-weight: 700; font-size: 16px; letter-spacing: 0.2em; text-decoration: none; }
+.cv-top-link:hover { background: var(--ink); color: var(--paper); }
+@media (max-width: 600px) { .cv-top-link { height: 44px; padding: 0 12px; font-size: 14px; letter-spacing: 0.1em; } }
+.cv-create-text .btn, a.btn { text-decoration: none; }

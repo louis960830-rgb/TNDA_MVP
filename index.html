@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&family=Noto+Serif+TC:wght@500;700;900&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=20261220-1552">
+  <link rel="stylesheet" href="css/style.css?v=20261229-1">
 </head>
 <body class="paper">
   <!-- 開場：封面（可往下捲，看「看什麼」「怎麼看」） -->
@@ -19,7 +19,8 @@
         <span class="cv-brand-zh">面相館</span>
         <span class="cv-brand-en">MIAN&nbsp;XIANG&nbsp;GUAN</span>
       </a>
-      <button type="button" class="cv-cta-top" id="btn-start-top">開始看相<span aria-hidden="true">→</span></button>
+      <div class="cv-top-r"><a class="cv-top-link" href="create.html">角色相譜</a>
+      <button type="button" class="cv-cta-top" id="btn-start-top">開始看相<span aria-hidden="true">→</span></button></div>
     </header>
 
     <div class="cv-hero">
@@ -75,6 +76,22 @@
         <li class="s"><b>方向</b><span>要面對的問題與做法</span></li>
         <li class="m"><b>變臉</b><span>照相書的標準改五官</span></li>
       </ol>
+    </section>
+
+    <section class="cv-sec cv-create">
+      <div class="cv-sec-head">
+        <span class="cv-num">03</span>
+        <h2 class="cv-h2">反過來<small>From fate to face</small></h2>
+      </div>
+      <div class="cv-create-body">
+        <a class="cv-create-card" href="create.html" aria-label="打開角色相譜"><canvas id="cv-create-canvas"></canvas></a>
+        <div class="cv-create-text">
+          <h3>角色相譜</h3>
+          <p>寫小說、畫漫畫、做遊戲，需要一個「少年得志、晚年孤寒」的角色？輸入命運，照相書生成他的長相，標出每個五官對應的相書說法。</p>
+          <p class="muted">同樣的命運，每按一次都是不同的人。</p>
+          <a class="btn btn-primary" href="create.html">開始捏角色</a>
+        </div>
+      </div>
     </section>
 
     <footer class="cv-foot">
@@ -147,16 +164,32 @@
 
   <video id="video" playsinline muted hidden></video>
 
-  <script src="js/measure.js?v=20261220-1552"></script>
-  <script src="js/sources.js?v=20261220-1552"></script>
-  <script src="js/rules.js?v=20261220-1552"></script>
-  <script src="js/audio.js?v=20261220-1552"></script>
-  <script src="js/face3d-data.js?v=20261220-1552"></script>
-  <script src="js/face3d.js?v=20261220-1552"></script>
-  <script src="js/book.js?v=20261220-1552"></script>
-  <script src="js/part-trans.js?v=20261220-1552"></script>
-  <script src="js/morph.js?v=20261220-1552"></script>
-  <script src="js/aging.js?v=20261220-1552"></script>
-  <script src="js/app.js?v=20261220-1552"></script>
+  <script src="js/measure.js?v=20261229-1"></script>
+  <script src="js/sources.js?v=20261229-1"></script>
+  <script src="js/rules.js?v=20261229-1"></script>
+  <script src="js/audio.js?v=20261229-1"></script>
+  <script src="js/face3d-data.js?v=20261229-1"></script>
+  <script src="js/face3d.js?v=20261229-1"></script>
+  <script src="js/book.js?v=20261229-1"></script>
+  <script src="js/part-trans.js?v=20261229-1"></script>
+  <script src="js/morph.js?v=20261229-1"></script>
+  <script src="js/aging.js?v=20261229-1"></script>
+  <script src="js/app.js?v=20261229-1"></script>
+  <script src="js/fateface.js?v=20261229-1"></script>
+  <script>
+    // 封面第 03 段：捲到時才畫一張示範相譜
+    (function () {
+      const cv = document.getElementById("cv-create-canvas");
+      if (!cv || !window.FateFace || !("IntersectionObserver" in window)) return;
+      const io = new IntersectionObserver((es) => {
+        if (!es.some((e) => e.isIntersecting)) return;
+        io.disconnect();
+        const T = FateFace.TRAITS, pick = () => T[Math.floor(Math.random() * T.length)].key;
+        const go = () => FateFace.draw(cv, FateFace.make([...new Set([pick(), pick()])], {}, (Math.random() * 4294967296) >>> 0), {});
+        (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(go);
+      }, { rootMargin: "200px" });
+      io.observe(cv);
+    })();
+  </script>
 </body>
 </html>

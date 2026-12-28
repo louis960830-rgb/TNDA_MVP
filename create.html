@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>角色相譜・面相館</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&family=Noto+Serif+TC:wght@500;700;900&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css?v=20261229-1">
+  <link rel="stylesheet" href="css/create.css?v=20261229-1">
+</head>
+<body class="paper cr">
+  <div class="cv-grid" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <span class="cv-corner" aria-hidden="true"></span>
+  <header class="cr-top">
+    <a class="cv-brand" href="index.html" aria-label="回面相館首頁">
+      <span class="cv-brand-zh">面相館</span>
+      <span class="cv-brand-en">MIAN&nbsp;XIANG&nbsp;GUAN</span>
+    </a>
+    <nav class="cr-nav">
+      <a href="index.html">看自己的相</a>
+      <span class="on">角色相譜</span>
+    </nav>
+  </header>
+
+  <main class="cr-main">
+    <section class="cr-stage">
+      <div class="cr-paper"><canvas id="cr-canvas" aria-label="生成的角色相貌"></canvas></div>
+    </section>
+
+    <section class="cr-panel">
+      <p class="cr-kicker"><span>03</span>Character Physiognomy</p>
+      <h1 class="cr-h1">角色相譜</h1>
+      <p class="cr-lead">寫下角色的命運，照相書生成他的長相。同樣的命運，每次都是不同的人。</p>
+
+      <label class="cr-label" for="cr-name">角色名（可不填）</label>
+      <input class="cr-input" id="cr-name" maxlength="8" placeholder="例如：沈默">
+
+      <label class="cr-label" for="cr-fate">角色的命運</label>
+      <textarea class="cr-input cr-fate" id="cr-fate" rows="3" placeholder="例如：少年得志、中年發達，卻晚年孤寒，兄弟緣薄的奸臣"></textarea>
+
+      <div class="cr-chips" id="cr-chips"></div>
+
+      <div class="cr-opts">
+        <div class="cr-seg" id="cr-gender" role="radiogroup" aria-label="性別">
+          <button type="button" data-v="" class="on">性別隨機</button><button type="button" data-v="m">男</button><button type="button" data-v="f">女</button>
+        </div>
+        <div class="cr-seg" id="cr-age" role="radiogroup" aria-label="年紀">
+          <button type="button" data-v="" class="on">年紀隨機</button><button type="button" data-v="teen">少年</button><button type="button" data-v="young">青年</button><button type="button" data-v="mid">中年</button><button type="button" data-v="old">老年</button>
+        </div>
+      </div>
+
+      <div class="cr-actions">
+        <button type="button" class="btn btn-primary cr-go" id="cr-go">生成相貌</button>
+        <button type="button" class="btn btn-ghost" id="cr-again">同樣命運，再生一張</button>
+      </div>
+
+      <div class="cr-result" id="cr-result" aria-live="polite"></div>
+
+      <div class="cr-dl">
+        <button type="button" class="btn btn-link" id="cr-save">下載這張（附頁腳）</button>
+        <button type="button" class="btn btn-ghost" id="cr-pro">高解析・無頁腳・角色設定表</button>
+      </div>
+    </section>
+  </main>
+
+  <div class="cr-modal" id="cr-modal" hidden>
+    <div class="cr-modal-card" role="dialog" aria-modal="true" aria-labelledby="cr-modal-h">
+      <p class="cr-kicker"><span>PRO</span>付費功能示意</p>
+      <h2 id="cr-modal-h">高解析版與角色設定表</h2>
+      <ul>
+        <li>2 倍解析度、沒有頁腳的相譜圖</li>
+        <li>線稿與排線分開的圖層，方便上色</li>
+        <li>一頁角色設定表：五官參數、相書原文、命運對照</li>
+      </ul>
+      <p class="muted">這是 MVP 的付費流程示意，還沒有串接金流。</p>
+      <button type="button" class="btn btn-primary" id="cr-modal-close">知道了</button>
+    </div>
+  </div>
+
+  <script src="js/sources.js?v=20261229-1"></script>
+  <script src="js/fateface.js?v=20261229-1"></script>
+  <script src="js/create.js?v=20261229-1"></script>
+</body>
+</html>
