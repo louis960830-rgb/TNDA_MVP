@@ -28,7 +28,6 @@
   };
   const getGender = seg("cr-gender"), getAge = seg("cr-age");
 
-  let busy = false;
   // 邊打字邊顯示讀到了什麼，讓使用者知道寫的字有用
   const readEl = $("cr-read");
   const GL = { m: "男", f: "女" }, AL = { teen: "少年", young: "青年", mid: "中年", old: "老年" };
@@ -50,29 +49,83 @@
       : `<span class="cr-read-k none">還沒讀到相書對得上的命運</span><span class="cr-read-tip">試著寫時間＋好壞，例如「小時候很窮」「後來當上大官」「最後孤單死去」，或寫個性、職業：殺手、騙子、將軍、溫柔、花心…</span>`;
   }
   let rt = 0;
-  $("cr-fate").addEventListener("input", () => { clearTimeout(rt); rt = setTimeout(showRead, 150); });
+  $("cr-fate").addEventListener("input", () => {
+    clearTimeout(rt);
+    rt = setTimeout(() => {
+      if (!AI_URL) return showRead();
+      chipsEl.querySelectorAll(".cr-chip").forEach((b) => b.classList.remove("txt"));
+      readEl.innerHTML = $("cr-fate").value.trim() ? `<span class="cr-read-k none">按「生成相貌」，相士會讀你寫的整段話</span>` : "";
+    }, 150);
+  });
 
-  function generate() {
+  // ---- AI 讀命運（經 Cloudflare 中繼問 Gemini；沒設定或失敗就用關鍵字比對） ----
+  const AI_URL = (window.MXG_CONFIG && window.MXG_CONFIG.aiUrl) || "";
+  const aiCache = new Map();
+  async function readFate(text) {
+    if (!text) return { src: "none", traits: [], hits: [], gender: null, age: null, weights: {} };
+    if (AI_URL) {
+      if (aiCache.has(text)) return aiCache.get(text);
+      try {
+        const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 15000);
+        const r = await fetch(AI_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }), signal: ctl.signal });
+        clearTimeout(to);
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.error || "AI 沒有回應");
+        const res = { src: "ai", traits: d.traits.map((t) => t.key), hits: d.traits.map((t) => ({ key: t.key, phrase: t.phrase, reason: t.reason })),
+          weights: Object.fromEntries(d.traits.map((t) => [t.key, t.strength])), gender: d.gender, age: d.age, summary: d.summary };
+        aiCache.set(text, res);
+        return res;
+      } catch (e) {
+        return { src: "local", err: e.name === "AbortError" ? "AI 太久沒回應" : (e.message || "AI 連不上"), ...F.parse(text), weights: {} };
+      }
+    }
+    return { src: "local", ...F.parse(text), weights: {} };
+  }
+  const esc = (x) => String(x).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  function showReading(R) {
+    chipsEl.querySelectorAll(".cr-chip").forEach((b) => b.classList.toggle("txt", R.traits.includes(b.dataset.k)));
+    if (R.src === "none") { readEl.innerHTML = ""; return; }
+    const parts = R.traits.map((k) => {
+      const t = F.TRAITS.find((x) => x.key === k);
+      const ph = R.hits.filter((h) => h.key === k).sort((a, b) => b.phrase.length - a.phrase.length)[0] || {};
+      return `<span class="cr-read-hit"><q>${esc(ph.phrase || "")}</q>→<b>${t.label}</b>${ph.reason ? `<i>${esc(ph.reason)}</i>` : ""}</span>`;
+    });
+    if (R.gender) parts.push(`<span class="cr-read-hit">性別<b>${GL[R.gender]}</b></span>`);
+    if (R.age) parts.push(`<span class="cr-read-hit">年紀<b>${AL[R.age]}</b></span>`);
+    const head = R.src === "ai"
+      ? `<span class="cr-read-k">相士讀到</span>${R.summary ? `<p class="cr-read-sum">「${esc(R.summary)}」</p>` : ""}`
+      : `<span class="cr-read-k${R.err ? " none" : ""}">${R.err ? esc(R.err) + "，先用關鍵字比對" : "從你寫的讀到"}</span>`;
+    readEl.innerHTML = parts.length ? head + parts.join("")
+      : `${head}<span class="cr-read-tip">讀不出對得上相書的命運，這張先只照五行形隨機生成。</span>`;
+  }
+
+  let busy = false;
+  async function generate() {
     if (busy) return;
     busy = true;
+    clearTimeout(rt);
     const paper = canvas.parentElement;
-    paper.classList.add("busy");
-    // 先讓「刻版中」畫出來，再做重的繪圖，按鈕才不會像當掉
-    requestAnimationFrame(() => setTimeout(() => {
-      try { generateNow(); } finally { paper.classList.remove("busy"); busy = false; }
-    }, 0));
-  }
-  function generateNow() {
     const text = $("cr-fate").value.trim();
-    const parsed = F.parse(text);
-    const keys = [...new Set([...parsed.traits, ...chosen])];
-    const opts = { gender: getGender() || parsed.gender || null, age: getAge() || parsed.age || null };
+    paper.dataset.msg = AI_URL && text && !aiCache.has(text) ? "相士讀命中…" : "刻版中…";
+    paper.classList.add("busy");
+    $("cr-go").disabled = true;
+    try {
+      const R = await readFate(text);
+      showReading(R);
+      paper.dataset.msg = "刻版中…";
+      await new Promise((ok) => requestAnimationFrame(() => setTimeout(ok, 0)));
+      drawWith(R, text);
+    } finally { paper.classList.remove("busy"); $("cr-go").disabled = false; busy = false; }
+  }
+  function drawWith(R, text) {
+    const keys = [...new Set([...R.traits, ...chosen])];
+    const opts = { gender: getGender() || R.gender || null, age: getAge() || R.age || null, weights: R.weights };
     const seed = (Math.random() * 4294967296) >>> 0;
     const face = F.make(keys, opts, seed);
     const name = $("cr-name").value.trim();
     F.draw(canvas, face, { name });
     last = { face, name };
-    renderResult(face, text, parsed);
+    renderResult(face, text, R);
     canvas.parentElement.classList.remove("ink-in"); void canvas.offsetWidth; canvas.parentElement.classList.add("ink-in");
   }
 
@@ -112,7 +165,7 @@
 
   // 一進來先示範一張
   $("cr-fate").value = "他小時候家裡很窮，後來靠陰謀當上大官，最後孤單死去";
-  showRead();
+  if (!AI_URL) showRead();
   const start = () => generate();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(start); else start();
   if (location.hash === "#debug") window.__cr = { generate, F };

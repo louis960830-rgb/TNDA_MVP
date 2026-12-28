@@ -222,7 +222,7 @@
     for (const [k, v] of Object.entries(WUXING[element])) p[k] += v * (0.7 + rng() * 0.6);
     const traits = traitKeys.map((k) => TRAITS.find((t) => t.key === k)).filter(Boolean);
     for (const tr of traits) {
-      const s = 0.85 + rng() * 0.45;   // 每次強度不同
+      const s = (0.85 + rng() * 0.45) * ((opts.weights && opts.weights[tr.key]) || 1);   // 每次強度不同；AI 讀出來的輕重再乘上去
       for (const [k, v] of Object.entries(tr.d)) p[k] += v * s;
     }
     for (const k of PARAMS) p[k] = clamp(p[k], -1.8, 1.8);

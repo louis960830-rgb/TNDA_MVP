@@ -24,7 +24,7 @@ body.cr { min-height: 100vh; overflow-x: hidden; }
 .cr-paper.ink-in canvas { animation: inkIn 0.7s cubic-bezier(.2,.7,.2,1) both; }
 @keyframes inkIn { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
 .cr-paper { position: relative; }
-.cr-paper.busy::after { content: "刻版中…"; position: absolute; inset: 0; display: grid; place-items: center; background: rgba(239, 230, 211, 0.7); font: 700 20px var(--serif); letter-spacing: 0.3em; color: #1b1714; }
+.cr-paper.busy::after { content: attr(data-msg); position: absolute; inset: 0; display: grid; place-items: center; background: rgba(239, 230, 211, 0.7); font: 700 20px var(--serif); letter-spacing: 0.3em; color: #1b1714; }
 .cr-paper { will-change: transform; }
 
 .cr-panel { grid-column: 3 / span 2; padding: 0 16px 0 22px; }
@@ -100,3 +100,6 @@ body.cr { min-height: 100vh; overflow-x: hidden; }
 .cr-label-chips span { margin-left: 12px; letter-spacing: 0.1em; font-weight: 500; color: var(--cinnabar); }
 .cr-chip.txt { border-color: var(--cinnabar); box-shadow: inset 0 0 0 1px var(--cinnabar); }
 .cr-chip.txt.on { background: var(--cinnabar); color: #fff; }
+.cr-read-hit i { display: block; font-style: normal; font-size: 12px; color: var(--paper-dim); margin-top: 2px; }
+.cr-read-sum { flex-basis: 100%; margin: 2px 0 4px; font-family: var(--serif); font-size: 18px; font-weight: 700; line-height: 1.7; }
+.cr-go:disabled { opacity: 0.6; cursor: wait; }
