@@ -212,6 +212,8 @@
       changed() { return ed.lm.some((p, i) => Math.abs(p.x - pts0[i].x) + Math.abs(p.y - pts0[i].y) > 0.3); },
       lmNorm(list = ed.lm) { return list.map((p) => ({ x: p.x / W, y: p.y / H, z: 0 })); },
       metrics(list = ed.lm, hair = ed.hair) { return M().measureAll(ed.lmNorm(list), W, H, hair.y); },
+      /** 還沒改之前的量測值（判斷「改太多、不像真人」用） */
+      origMetrics() { return ed._m0 || (ed._m0 = ed.metrics(pts0, { x: (minX + maxX) / 2, y: hairY })); },
       /** 只算基準點、不動畫面，用來估計變形後的量測值 */
       simulate(ops) {
         let list = ed.lm.map((p) => ({ ...p })), hair = { ...ed.hair };
@@ -256,13 +258,24 @@
       src: ["santingLun", "sancai"],
       label: "上庭 ÷ 中下庭較長者", fmt: (v) => v.toFixed(2),
       metric: (m) => m.santing.upper / Math.max(m.santing.middle, m.santing.lower),
-      target: () => 1.1, dir: 1,
+      // 相書要的是「上停長」：上庭是三庭中最長的就算數，不必大到誇張
+      target: () => 1.05, dir: 1,
       region: (ed) => { const P = ed.P; return [ed.hair.y, P(9).y]; },
       ops(ed, a) {
         // 髮際線整條往上平移（不是只拉中間），額頭被拉高，頭髮往上壓
+        // 不只把額頭拉高：同時把最長的那一庭稍微收短，額頭不必大到不像真人，也能成為三庭最長
         const P = ed.P, fh = P(9).y - ed.hair.y, L = Math.min(P(54).x, P(284).x), Rr = Math.max(P(54).x, P(284).x), fw = Rr - L;
-        return chunks({ type: "box", bx0: L - fw * 0.1, bx1: Rr + fw * 0.1, mx: fw * 0.35,
-          by0: ed.hair.y - fh * 0.05, by1: ed.hair.y + fh * 0.08, mt: fh * 1.1, mb: fh * 0.72, vx: 0, vy: -fh * 0.75 * a }, 8);
+        const m = ed.metrics().santing;
+        const out = chunks({ type: "box", bx0: L - fw * 0.1, bx1: Rr + fw * 0.1, mx: fw * 0.35,
+          by0: ed.hair.y - fh * 0.05, by1: ed.hair.y + fh * 0.08, mt: fh * 1.1, mb: fh * 0.72, vx: 0, vy: -fh * 0.45 * a }, 8);
+        if (m.lower >= m.middle) {
+          const my = mid(P(61), P(291)).y;
+          out.push(...chunks(lowerShift(ed, my, Math.max(4, my - P(2).y) * 0.8, -m.lower * 0.12 * a), 6));
+        } else {
+          const nl = dist(P(168), P(2));
+          out.push(...chunks(lowerShift(ed, P(2).y - 1, nl * 0.75, -m.middle * 0.1 * a), 6));
+        }
+        return out;
       },
     },
     yintang_wide: {
@@ -416,6 +429,114 @@
         return chunks({ type: "scale", cx: P(152).x, cy: c.y, rx: jw * 0.72, ry: span * 0.95, kx: 0.32 * a, ky: 0 }, 6);
       },
     },
+
+    // ---------- 相書所忌的長相（AI 讀到負面的願望時用，例如罵人的話） ----------
+    upper_short: {
+      part: "額頭（上庭）", act: "把額頭壓低變窄",
+      why: "《神相全編・三停論》說「若上停尖狹缺陷者，主多刑厄之災，防克父母早賤之相也」；三相所主說「額尖初主災」。",
+      src: ["santingLun", "sanxiang"],
+      label: "上庭 ÷ 中下庭較短者", fmt: (v) => v.toFixed(2),
+      metric: (m) => m.santing.upper / Math.min(m.santing.middle, m.santing.lower),
+      target: () => 0.93, dir: -1,
+      region: (ed) => { const P = ed.P; return [ed.hair.y, P(9).y]; },
+      ops(ed, a) {
+        const P = ed.P, fh = P(9).y - ed.hair.y, L = Math.min(P(54).x, P(284).x), Rr = Math.max(P(54).x, P(284).x), fw = Rr - L;
+        return chunks({ type: "box", bx0: L - fw * 0.1, bx1: Rr + fw * 0.1, mx: fw * 0.35,
+          by0: ed.hair.y - fh * 0.05, by1: ed.hair.y + fh * 0.08, mt: fh * 1.1, mb: fh * 0.72, vx: 0, vy: fh * 0.4 * a }, 8);
+      },
+    },
+    yintang_narrow: {
+      part: "印堂", act: "把兩眉往中間擠",
+      why: "《神相全編・命宮論》說「眉交者，身命早傾」；印堂窄、兩眉相逼，是相書所忌。",
+      src: ["minggongLun"],
+      label: "兩眉內端距離（眼寬）", fmt: (v) => v.toFixed(2),
+      metric: (m) => m.yintang.ratio, target: () => T().yintangNarrow - 0.04, dir: -1,
+      poly: "yintang",
+      ops(ed, a) { return STEPS.yintang_wide.ops(ed, -0.8 * a); },
+    },
+    eye_round: {
+      part: "眼睛", act: "把眼睛撐圓",
+      why: "《鬼谷子神奇相法全書・四瀆》說「目為河瀆……圓則多夭」；監察官以「細長」為成，眼圓不在其列。",
+      src: ["hedu"],
+      label: "眼高 ÷ 眼長（越大越圓）", fmt: (v) => v.toFixed(2),
+      metric: (m) => m.eyeShape.open, target: () => T().eyeRound + 0.03, dir: 1,
+      poly: [EYE_A, EYE_B],
+      ops(ed, a) {
+        const P = ed.P, out = [];
+        for (const [o, i] of [[33, 133], [263, 362]]) {
+          const c = mid(P(o), P(i)), L = dist(P(o), P(i));
+          out.push(...chunks({ type: "scale", cx: c.x, cy: c.y, rx: L * 0.8, ry: L * 0.55, kx: -0.12 * a, ky: 0.55 * a }, 5));
+        }
+        return out;
+      },
+    },
+    brow_short: {
+      part: "眉毛", act: "把眉尾往內收短",
+      why: "《神相全編・兄弟宮論》說「短促不足，則有分離孤獨」；引《萬金相》：「短不及目，兄弟不足。縱有一兩，非是同腹。」",
+      src: ["xiongdiLun", "wanjin"],
+      label: "眉尾超出眼尾（眼寬）", fmt: (v) => v.toFixed(2),
+      metric: (m) => m.brow.ext, target: () => T().browShort - 0.03, dir: -1,
+      poly: [BROW_A, BROW_B],
+      ops(ed, a) { return STEPS.brow_long.ops(ed, -0.9 * a); },
+    },
+    nose_short: {
+      part: "鼻子", act: "把鼻子縮短",
+      why: "《神相全編・六極》說「鼻小為四極，農作無休息」。",
+      src: ["liuji"],
+      label: "鼻長 ÷ 臉長", fmt: (v) => `${Math.round(v * 100)}%`,
+      metric: (m) => m.nose.lenRatio, target: () => T().noseShort - 0.01, dir: -1,
+      poly: [NOSE],
+      ops(ed, a) { const P = ed.P, nl = dist(P(168), P(2)); return chunks(lowerShift(ed, P(2).y - 1, nl * 0.75, -nl * 0.3 * a), 6); },
+    },
+    mouth_small: {
+      part: "嘴巴", act: "把嘴巴縮小",
+      why: "《神相全編・六極》說「口小為五極，無有盛衣食」。",
+      src: ["liuji"],
+      label: "嘴寬 ÷ 瞳距", fmt: (v) => v.toFixed(2),
+      metric: (m) => m.mouth.widthRatio, target: () => T().mouthSmall - 0.03, dir: -1,
+      poly: [LIPS],
+      ops(ed, a) { const P = ed.P, mw = dist(P(61), P(291)), c = mid(P(61), P(291)); return chunks({ type: "scale", cx: c.x, cy: c.y, rx: mw * 0.85, ry: mw * 0.42, kx: -0.5 * a, ky: 0 }, 6); },
+    },
+    mouth_down: {
+      part: "嘴角", act: "把嘴角往下拉，變成覆船口",
+      why: "《神相全編・口為出納官》把「覆船」口列為出納官不成；《水星》篇說「口角垂，黃色主貧賤」。",
+      src: ["chuna", "shuixing"],
+      label: "嘴角高低（負值為下垂）", fmt: (v) => (v * 100).toFixed(1),
+      metric: (m) => m.mouth.cornerLift, target: () => T().cornerDown - 0.02, dir: -1,
+      poly: [LIPS],
+      ops(ed, a) { return STEPS.mouth_up.ops(ed, -a); },
+    },
+    lip_thin: {
+      part: "嘴唇", act: "把上唇削薄",
+      why: "《神相全編・口為出納官》把「上唇薄下唇反」列為出納官不成；四瀆篇說唇要「上下相覆，上薄則不覆」。",
+      src: ["chuna"],
+      label: "上唇厚 ÷ 下唇厚", fmt: (v) => v.toFixed(2),
+      metric: (m) => m.lips.upperLower, target: () => T().lipUpperThin - 0.08, dir: -1,
+      poly: [LIPS],
+      ops(ed, a) {
+        // 嘴縫往上移：上唇變薄、下唇變厚，人中長度不變
+        const P = ed.P, upT = Math.max(2, dist(P(0), P(13)));
+        return chunks(lowerShift(ed, P(13).y - 1, upT * 0.85, -upT * 0.5 * a), 4);
+      },
+    },
+    philtrum_short: {
+      part: "人中", act: "把人中縮短",
+      why: "《玉管照神局》說「人中似線不為奇，褊小心腸吝所為」。",
+      src: ["renzhong"],
+      label: "人中 ÷ 下庭", fmt: (v) => `${Math.round(v * 100)}%`,
+      metric: (m) => m.philtrum.ratio, target: () => T().philtrumShort - 0.02, dir: -1,
+      poly: "philtrum",
+      ops(ed, a) { const P = ed.P, ph = Math.max(4, dist(P(2), P(0))); return chunks(lowerShift(ed, P(0).y - 1, ph * 0.85, -ph * 0.45 * a), 6); },
+    },
+    chin_pointed: {
+      part: "下巴（地閣）", act: "把下巴削尖",
+      why: "《神相全編・五岳》說地閣「不可尖削歪斜」；論諸空：「頦削為地空……主晚歲孤寒」；《神相鐵關刀》說「地閣尖削性情戾」。",
+      src: ["beiyue", "dikong", "dijiaoTie"],
+      label: "下巴寬 ÷ 下顎寬", fmt: (v) => v.toFixed(2),
+      metric: (m) => m.chin.ratio, target: () => T().chinPointed - 0.02, dir: -1,
+      poly: [CHIN],
+      ops(ed, a) { return STEPS.chin_square.ops(ed, -0.9 * a); },
+    },
   };
 
   const GOALS = [
@@ -431,6 +552,31 @@
       words: ["長壽", "健康", "長命", "百歲", "不老", "養生", "神仙", "仙", "活久", "平安", "人瑞"] },
   ];
   const FALLBACK = { key: "all", name: "富貴雙全的人", short: "富貴雙全", steps: ["upper_court", "nose_wide", "mouth_wide", "chin_square"], words: [] };
+
+  /**
+   * 請 AI 讀懂任何願望（人名、網路用語、罵人的話都可以），
+   * 從相書的步驟裡挑出這種人該有的長相。沒接 AI 或失敗就回傳 null，改用關鍵字比對。
+   */
+  const wishCache = new Map();
+  async function readWish(text) {
+    const url = root.MXG_CONFIG && root.MXG_CONFIG.aiUrl;
+    if (!url) return null;
+    if (wishCache.has(text)) return wishCache.get(text);
+    try {
+      const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 12000);
+      const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "wish", text }), signal: ctl.signal });
+      clearTimeout(to);
+      if (!r.ok) return null;
+      const d = await r.json();
+      const steps = (d.steps || []).filter((k) => STEPS[k]);
+      if (!steps.length) return null;
+      const goal = { key: "ai", name: String(d.name || "").slice(0, 16) || "相書裡的那種人", short: String(d.short || d.name || "").slice(0, 8),
+        interp: String(d.meaning || "").slice(0, 80), negative: steps.some((k) => NEG.has(k)), steps };
+      wishCache.set(text, goal);
+      return goal;
+    } catch (e) { return null; }
+  }
+  const NEG = new Set(["upper_short", "yintang_narrow", "eye_round", "brow_short", "nose_short", "mouth_small", "mouth_down", "lip_thin", "philtrum_short", "chin_pointed"]);
 
   /** 把使用者打的願望歸到最接近的一類（比對關鍵字，越長的字詞越優先） */
   function matchGoal(text) {
@@ -457,25 +603,60 @@
     return out;
   }
 
-  /** 規劃一步：算出要改多少，才能達到相書標準 */
+  /**
+   * 真人的比例範圍（人體測量學的常見範圍再放寬一些）。
+   * 原本就超出的項目以原本的值為界，不因為別的部位而被卡住。
+   */
+  function natural(m, o) {
+    const s = m.santing, tot = s.upper + s.middle + s.lower;
+    const so = o.santing, toto = so.upper + so.middle + so.lower;
+    for (const k of ["upper", "middle", "lower"]) {
+      const r = s[k] / tot, ro = so[k] / toto;
+      if (r > Math.max(0.39, ro + 0.01) || r < Math.min(0.28, ro - 0.01)) return false;
+      if (s[k] / so[k] > 1.22 || s[k] / so[k] < 0.84) return false;   // 單一庭最多變長 22%、變短 16%
+    }
+    if (tot / toto > 1.1) return false;                                   // 整張臉最多變長 10%
+    // 原本就超出範圍的，以原本的值為界，留一點量測誤差的空間
+    const cap = (v, vo, hi) => v <= Math.max(hi, vo + Math.abs(vo) * 0.03 + 0.005);
+    const floor = (v, vo, lo) => v >= Math.min(lo, vo - Math.abs(vo) * 0.03 - 0.005);
+    return cap(m.nose.lenRatio, o.nose.lenRatio, 0.345) && floor(m.nose.lenRatio, o.nose.lenRatio, 0.22)
+      && cap(m.nose.widthRatio, o.nose.widthRatio, 1.38) && floor(m.nose.widthRatio, o.nose.widthRatio, 0.85)
+      && cap(m.mouth.widthRatio, o.mouth.widthRatio, 1.05) && floor(m.mouth.widthRatio, o.mouth.widthRatio, 0.68)
+      && cap(Math.abs(m.mouth.cornerLift), Math.abs(o.mouth.cornerLift), 0.06)
+      && floor(m.eyeShape.open, o.eyeShape.open, 0.21) && cap(m.eyeShape.open, o.eyeShape.open, 0.5)
+      && cap(m.brow.ext, o.brow.ext, 0.3) && floor(m.brow.ext, o.brow.ext, -0.15)
+      && cap(m.lips.thick, o.lips.thick, 0.48)
+      && cap(m.philtrum.ratio, o.philtrum.ratio, 0.36) && floor(m.philtrum.ratio, o.philtrum.ratio, 0.13)
+      && cap(m.chin.ratio, o.chin.ratio, 0.82) && floor(m.chin.ratio, o.chin.ratio, 0.4)
+      && cap(m.yintang.ratio, o.yintang.ratio, 1.35) && floor(m.yintang.ratio, o.yintang.ratio, 0.6);
+  }
+
+  /** 規劃一步：算出要改多少，才能達到相書標準；但不超過真人的比例範圍 */
   function plan(ed, key) {
     const st = STEPS[key];
-    const m0 = ed.metrics();
+    const m0 = ed.metrics(), o = ed.origMetrics();
     const v0 = st.metric(m0), target = st.target();
     const ok = (v) => st.dir * (v - target) >= 0;
     if (ok(v0)) return { key, st, v0, target, already: true, ops: [], v1: v0 };
-    let lo = 0, hi = 1, best = 1;
-    const vAt = (a) => st.metric(ed.simulate(animOps(st.ops(ed, a))));
-    if (!ok(vAt(1))) best = 1;
-    else {
-      for (let i = 0; i < 12; i++) {
-        const midA = (lo + hi) / 2;
-        if (ok(vAt(midA))) { hi = midA; best = midA; } else lo = midA;
-      }
-      best = Math.min(1, best * 1.04); // 多改一點點，確保跨過門檻
+    const mAt = (a) => ed.simulate(animOps(st.ops(ed, a)));
+    // 1. 自然的上限：最多能改到多少還像真人
+    let maxA = 1;
+    if (!natural(mAt(1), o)) {
+      let lo = 0, hi = 1;
+      for (let i = 0; i < 12; i++) { const md = (lo + hi) / 2; if (natural(mAt(md), o)) lo = md; else hi = md; }
+      maxA = lo;
     }
+    // 2. 在上限內，找剛好達到相書標準的量
+    let best = maxA;
+    const reach = ok(st.metric(mAt(maxA)));
+    if (reach) {
+      let lo = 0, hi = maxA;
+      for (let i = 0; i < 12; i++) { const md = (lo + hi) / 2; if (ok(st.metric(mAt(md)))) { hi = md; best = md; } else lo = md; }
+      best = Math.min(maxA, best * 1.04);   // 多改一點點，確保跨過門檻
+    }
+    if (best < 0.01) return { key, st, v0, target, already: false, ops: [], v1: v0, capped: true };
     const ops = st.ops(ed, best);
-    return { key, st, v0, target, already: false, ops, v1: st.metric(ed.simulate(animOps(ops))), capped: !ok(vAt(1)) };
+    return { key, st, v0, target, already: false, ops, v1: st.metric(ed.simulate(animOps(ops))), capped: !reach };
   }
 
   /**
@@ -724,11 +905,18 @@
       </div>
       <p class="muted" style="margin-top:14px">純屬趣味。照片改了，天生的骨相不會跟著改；這只是讓你看看相書理想中的樣子。</p>`;
     const input = document.getElementById("morph-wish");
-    const go = () => {
+    let asking = false;
+    const go = async () => {
+      if (asking) return;
       st.wish = input.value.trim();
       if (!st.wish) { input.focus(); input.classList.add("shake"); setTimeout(() => input.classList.remove("shake"), 500); if (root.Sound) Sound.error(); return; }
-      const r = matchGoal(st.wish);
-      startGoal(r.goal, r.hit);
+      const btn = document.getElementById("morph-go");
+      asking = true; btn.disabled = true; btn.textContent = "相士讀你的願望…";
+      const ai = await readWish(st.wish);
+      asking = false;
+      if (st.mode !== "ask") return;
+      if (ai) startGoal(ai, null);
+      else { const r = matchGoal(st.wish); startGoal(r.goal, r.hit); }
     };
     document.getElementById("morph-go").addEventListener("click", go);
     // 中文輸入法選字時按的 Enter 不算送出
@@ -765,7 +953,9 @@
     const ok = s.dir * (v - target) >= 0;
     const n = st.steps.length;
     const S2 = SRC();
-    const intro = st.hit
+    const intro = st.goal.interp
+      ? `你說想成為「${esc(st.wish)}」。相士的解讀：${esc(st.goal.interp)}照相書，這種人是<b>${esc(st.goal.name)}</b>的長相${st.goal.negative ? "（相書所忌的長相，照樣改給你看）" : ""}。`
+      : st.hit
       ? `你說想成為「${esc(st.wish)}」，我從「${esc(st.hit)}」判斷，相書上最接近的是<b>${st.goal.name}</b>。`
       : st.goal.key === "all" && st.wish
         ? `「${esc(st.wish)}」在相書裡找不到對應的說法，就照<b>${st.goal.name}</b>的標準來改。`
@@ -900,7 +1090,8 @@
     if (st.anim) return;
     // 先檢查有沒有被改壞的部位；有的話加一步「修正」（每個部位最多修一次）
     const before = beforeList();
-    const fixes = sideEffects(ed, before).filter((f) => !st.steps.some((k, i) => k === f.step && st.repair[i]));
+    // 願望本身就是相書所忌的長相（例如罵人的話）時，不去「修好」別的部位
+    const fixes = st.goal && st.goal.negative ? [] : sideEffects(ed, before).filter((f) => !st.steps.some((k, i) => k === f.step && st.repair[i]));
     if (fixes.length) {
       const start = st.steps.length;
       fixes.forEach((f, j) => { st.steps.push(f.step); st.repair[start + j] = f; });

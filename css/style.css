@@ -1855,7 +1855,7 @@ body.ln-dragging .ln-handle { animation: none; transform: scaleX(1.15); box-shad
 body.paper .ln-segs { box-shadow: 0 0 0 1px rgba(20, 18, 16, 0.25); }
 
 /* 拖時間軸時，背景浮出的臉（在文字後面，不擋操作） */
-.inkface-field { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 0; display: none; }
+.inkface-field { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 5; display: none; mix-blend-mode: multiply; }
 
 /* 前往角色相譜的過場：一張不停變形的臉 */
 .inkface-trans {

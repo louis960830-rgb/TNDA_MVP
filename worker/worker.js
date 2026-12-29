@@ -127,6 +127,7 @@ export default {
     let req;
     try { req = await request.json(); } catch { return json({ error: "格式錯誤" }, 400, origin); }
     if (req && req.mode === "age") return ageFace(req, env, origin);
+    if (req && req.mode === "wish") return readWish(req, env, origin);
     let text = String((req && req.text) || "").trim();
     if (!text) return json({ error: "沒有內容" }, 400, origin);
     text = text.slice(0, 300);
@@ -212,4 +213,74 @@ Photorealistic photograph, natural skin pores, no beauty filter, no makeup chang
   const img = parts.find((p) => p.inlineData && p.inlineData.data);
   if (!img) return json({ error: "AI 這次沒有畫出照片，再試一次", detail: JSON.stringify(data).slice(0, 300) }, 502, origin);
   return json({ image: img.inlineData.data, mime: img.inlineData.mimeType || "image/png" }, 200, origin);
+}
+
+// ---------- 變臉：讀懂使用者想成為什麼樣的人 ----------
+const WISH_STEPS = `upper_court｜額頭加高（上停長）｜主貴、名位、出頭
+yintang_wide｜印堂加寬｜官祿安穩、為人寬大
+eye_long｜眼睛細長（鳳眼）｜主大貴、聰明有權
+brow_long｜眉長過目｜兄弟和睦、人脈廣
+nose_long｜鼻子加長｜財旺、壽
+nose_wide｜鼻翼加寬｜富貴、守得住錢
+mouth_wide｜嘴巴加寬｜為官食祿、口才
+mouth_up｜嘴角上揚（仰月口）｜人緣好、討喜、口才
+lips_full｜兩唇豐厚｜出納官成、重感情
+philtrum_long｜人中加長｜福氣、長壽、子孫
+chin_square｜下巴方圓｜晚景富足、田產、家庭穩
+upper_short｜額頭壓低變窄（上停尖狹）｜早年多災、出身低、早賤
+yintang_narrow｜兩眉擠在一起（眉交）｜心胸狹、多憂、身命早傾
+eye_round｜眼睛撐圓｜多夭、不貴
+brow_short｜眉短不及目｜孤獨、手足緣薄、靠不住
+nose_short｜鼻子縮短｜勞碌奔波、難得休息
+mouth_small｜嘴巴縮小｜衣食不豐、小氣
+mouth_down｜嘴角下垂（覆船口）｜貧賤、刻薄、愛抱怨
+lip_thin｜上唇削薄｜說話刻薄、不實、口舌是非
+philtrum_short｜人中縮短｜心胸褊小、吝嗇、福淺
+chin_pointed｜下巴削尖｜晚歲孤寒、性情乖戾`;
+const WISH_KEYS = WISH_STEPS.split("\n").map((l) => l.split("｜")[0]);
+const WISH_PROMPT = `你是精通中國相書的相士，在一個好玩的「變臉」遊戲裡幫使用者解讀願望。
+使用者會打「我想成為＿＿」，內容可能是職業、身分、人名、網路用語、迷因、甚至罵人的話。請像懂人情世故的人一樣讀懂他真正指的是哪一種人，再從下面的「改臉步驟」挑出這種人在相書裡該有的長相。每行格式是 key｜改法｜相書主的意思：
+
+${WISH_STEPS}
+
+規則：
+- 只能用上面的 key，挑 2 到 4 個，依重要性排序。
+- 正面的願望（有錢、當官、受歡迎、長壽……）挑前半段的步驟；負面的、罵人的（例如「臭婊子」是罵女人輕浮、靠美色、為人不正；「廢物」「窮鬼」「小人」）就挑後半段相書所忌的步驟，照樣改，這是遊戲。
+- 如果是真實存在的人（明星、企業家、政治人物），不要描述或評論他本人真正的長相，只取他的身分類型（例如「韓國偶像歌手」「科技公司創辦人兼執行長」）來判斷。
+- meaning：用繁體中文一句話（40 字內）說你讀到的意思，口吻直接、帶點幽默，結尾加句號。
+- name：用繁體中文 12 字內，描述這種人，例如「富甲一方的科技大亨」「靠美色招搖的輕浮女子」。
+- short：6 字內的短稱。`;
+const WISH_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    meaning: { type: "STRING" }, name: { type: "STRING" }, short: { type: "STRING" },
+    steps: { type: "ARRAY", items: { type: "STRING", enum: WISH_KEYS } },
+  },
+  required: ["meaning", "name", "short", "steps"],
+};
+async function readWish(req, env, origin) {
+  const text = String(req.text || "").trim().slice(0, 40);
+  if (!text) return json({ error: "沒有內容" }, 400, origin);
+  const body = {
+    systemInstruction: { parts: [{ text: WISH_PROMPT }] },
+    contents: [{ role: "user", parts: [{ text: `我想成為：${text}` }] }],
+    generationConfig: { temperature: 0.5, maxOutputTokens: 500, responseMimeType: "application/json", responseSchema: WISH_SCHEMA },
+    safetySettings: ["HARM_CATEGORY_HARASSMENT", "HARM_CATEGORY_HATE_SPEECH", "HARM_CATEGORY_SEXUALLY_EXPLICIT", "HARM_CATEGORY_DANGEROUS_CONTENT"].map((category) => ({ category, threshold: "BLOCK_ONLY_HIGH" })),
+  };
+  const models = [env.GEMINI_MODEL || "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.8-flash"];
+  let r;
+  for (const model of [...new Set(models)]) {
+    r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY }, body: JSON.stringify(body),
+    });
+    if (r.ok) break;
+    if (![429, 500, 503, 404].includes(r.status)) break;
+  }
+  if (!r.ok) return json({ error: "AI 現在太忙" }, 502, origin);
+  const data = await r.json();
+  const out = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
+  let d;
+  try { d = JSON.parse(out); } catch { return json({ error: "AI 回傳格式不對" }, 502, origin); }
+  const steps = [...new Set((d.steps || []).filter((k) => WISH_KEYS.includes(k)))].slice(0, 4);
+  return json({ meaning: String(d.meaning || "").slice(0, 60), name: String(d.name || "").slice(0, 16), short: String(d.short || "").slice(0, 8), steps }, 200, origin);
 }

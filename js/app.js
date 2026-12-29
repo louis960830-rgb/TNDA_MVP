@@ -1112,16 +1112,49 @@
     else startAging();
   }
 
+  /** 照片兩旁的留白：幾張慢慢變形的線描臉，跟著目前的年紀變老 */
+  function lnDecor(now, r, W, H) {
+    if (!window.InkFace) return;
+    const left = r.dx, right = W - (r.dx + r.dw);
+    if (Math.max(left, right) < W * 0.08) return;
+    const key = `${W}x${H}|${Math.round(r.dx)}|${Math.round(r.dy)}`;
+    if (!S.lnDecor || S.lnDecor.key !== key) {
+      const faces = [], gapW = (w) => w * 0.8;
+      for (const [x0, w] of [[0, left], [r.dx + r.dw, right]]) {
+        if (w < W * 0.08) continue;
+        const size = Math.min(gapW(w), H * 0.22);
+        const n = Math.max(1, Math.floor((H * 0.92) / (size * 1.25)));
+        for (let k = 0; k < n; k++) {
+          faces.push({ x: x0 + w / 2 + (Math.random() - 0.5) * w * 0.15, y: H * 0.06 + (k + 0.5) * (H * 0.88 / n), s: size * (0.8 + Math.random() * 0.25),
+            a: window.InkFace.random(), b: window.InkFace.random(), t: Math.random(), sp: 0.12 + Math.random() * 0.12, red: Math.random() < 0.2, rot: (Math.random() - 0.5) * 0.2 });
+        }
+      }
+      S.lnDecor = { key, faces, last: now };
+    }
+    const D = S.lnDecor, dt = Math.min(0.05, (now - D.last) / 1000); D.last = now;
+    const age = Math.max(0, Math.min(1, ((S.age || S.userAge || 30) - 15) / 70));
+    for (const f of D.faces) {
+      f.t += dt * f.sp;
+      if (f.t >= 1) { f.a = f.b; f.b = window.InkFace.random(); f.t = 0; }
+      const e = f.t * f.t * (3 - 2 * f.t);
+      ctx.save(); ctx.translate(f.x, f.y + Math.sin(now / 1800 + f.x) * f.s * 0.04); ctx.rotate(f.rot);
+      window.InkFace.draw(ctx, 0, 0, f.s, window.InkFace.mix(f.a, f.b, e), { age, alpha: f.red ? 0.5 : 0.3, lw: Math.max(1.2, f.s / 90), color: f.red ? "#b8322a" : "#1b1714" });
+      ctx.restore();
+    }
+  }
+
   /** 流年畫面：上方小一點的臉（隨年紀變老、變年輕），下方是長長的時間軸（DOM，見 renderLnTrack） */
   function lnFaceRect() {
     const crop = S.aging ? S.aging.crop : window.Aging.cropOf(S.lm, S.hairY, canvas.width, canvas.height);
     const W = canvas.width, H = canvas.height;
     // 手機上時間軸放在畫面下方（不壓在照片上），臉可以用滿整張畫布
     const narrow = window.matchMedia && window.matchMedia("(max-width: 860px)").matches;
-    const availH = H * (narrow ? 0.94 : 0.62), availW = W * 0.9;
+    // 還沒出現時間軸（問年齡、計算中）時，照片放在正中間；有時間軸時往上讓位
+    const tr = $("ln-track"), asking = !tr || tr.hidden;
+    const availH = H * (narrow || asking ? 0.9 : 0.62), availW = W * 0.9;
     const sc = Math.min(availW / crop.cw, availH / crop.ch);
     const dw = crop.cw * sc, dh = crop.ch * sc;
-    return { crop, sc, dx: (W - dw) / 2, dy: H * 0.03 + (availH - dh) / 2, dw, dh };
+    return { crop, sc, dx: (W - dw) / 2, dy: (asking ? (H - availH) / 2 : H * 0.03) + (availH - dh) / 2, dw, dh };
   }
 
   function liunianLoop(now) {
@@ -1131,6 +1164,7 @@
     ctx.fillStyle = "#e9e4d8";   // 紙色底：臉像印在紙上
     ctx.fillRect(0, 0, W, H);
     const r = lnFaceRect();
+    lnDecor(now, r, W, H);
     ctx.save();
     const rad = 0;
     ctx.beginPath();
