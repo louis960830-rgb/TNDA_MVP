@@ -1800,3 +1800,10 @@ body.paper .quote .cite { color: var(--paper-dim); }
 .pay-label { display: block; font-size: 12px; font-weight: 700; letter-spacing: 0.15em; margin-bottom: 6px; }
 .pay-input { width: 100%; box-sizing: border-box; padding: 8px 4px; font: 500 16px var(--sans); background: transparent; border: none; border-bottom: 2px solid #1b1714; outline: none; margin-bottom: 18px; color: #1b1714; }
 .pay-input.shake { animation: shake 0.4s; }
+
+/* 給方向：重點是文字，照片讓出一欄（照片兩欄、文字兩欄） */
+@media (min-width: 1200px) {
+  body.paper[data-stage="direction"] .viewport { grid-column: 1 / span 2; }
+  body.paper[data-stage="direction"] .panel { grid-column: 3 / span 2; padding-left: 40px; max-width: 760px; }
+  body.paper[data-stage="direction"] .panel h2 { font-size: 44px; }
+}
