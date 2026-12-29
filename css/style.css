@@ -1818,3 +1818,54 @@ body.paper .create-cta .morph-cta-kicker { color: var(--cinnabar); }
 body.paper .create-cta .morph-cta-sub { color: var(--paper-dim); }
 body.paper .create-cta:hover { background: var(--paper); }
 body.paper .create-cta:hover .morph-cta-title, body.paper .create-cta:hover .morph-cta-sub { color: var(--ink); }
+
+/* ---------- 看完之後的去處：已玩過的變淡 ---------- */
+body.paper .cta-done { background: transparent; color: var(--paper-dim); border: 1px dashed var(--paper-dim); margin-top: 14px; }
+body.paper .cta-done .morph-cta-title { color: var(--paper-dim); font-size: 20px; }
+body.paper .cta-done .morph-cta-title::after { content: "  ↺"; }
+body.paper .cta-done .morph-cta-kicker, body.paper .cta-done .morph-cta-sub { color: var(--paper-dim); }
+body.paper .cta-done:hover { background: transparent; border-style: solid; border-color: var(--paper); }
+body.paper .cta-done:hover .morph-cta-title { color: var(--paper); }
+
+/* ---------- 流年時間軸：把手更明顯、有光暈 ---------- */
+.ln-fill { position: absolute; left: 0; top: 71px; height: 3px; background: #b8322a; box-shadow: 0 0 10px rgba(184, 50, 42, 0.6); pointer-events: none; transition: width 0.08s; }
+.ln-handle {
+  position: absolute; top: 18px; width: 26px; height: 64px; margin-left: -13px; pointer-events: none; z-index: 1;
+  background: #b8322a; display: flex; align-items: center; justify-content: center; gap: 3px;
+  box-shadow: 0 0 0 4px rgba(184, 50, 42, 0.18), 0 0 22px rgba(184, 50, 42, 0.55);
+  animation: lnGlow 1.8s ease-in-out infinite;
+}
+.ln-handle i { width: 2px; height: 22px; background: rgba(255, 255, 255, 0.85); }
+@keyframes lnGlow {
+  0%, 100% { box-shadow: 0 0 0 4px rgba(184, 50, 42, 0.18), 0 0 18px rgba(184, 50, 42, 0.45); }
+  50% { box-shadow: 0 0 0 10px rgba(184, 50, 42, 0.08), 0 0 34px rgba(184, 50, 42, 0.75); }
+}
+body.ln-dragging .ln-handle { animation: none; transform: scaleX(1.15); box-shadow: 0 0 0 6px rgba(184, 50, 42, 0.25), 0 0 40px rgba(184, 50, 42, 0.9); }
+.ln-range { z-index: 2; }
+.ln-range::-webkit-slider-thumb { opacity: 0; width: 30px !important; height: 64px; }
+.ln-range::-moz-range-thumb { opacity: 0; width: 30px !important; height: 64px; }
+.ln-bubble { z-index: 3; top: -6px; }
+.ln-drag-hint {
+  position: absolute; left: 50%; top: -30px; transform: translateX(-50%); pointer-events: none;
+  font-size: 13px; font-weight: 700; letter-spacing: 0.3em; color: #b8322a; white-space: nowrap;
+  animation: lnHint 1.6s ease-in-out infinite;
+}
+.ln-track.used .ln-drag-hint { display: none; }
+@keyframes lnHint { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+body.paper .ln-segs { box-shadow: 0 0 0 1px rgba(20, 18, 16, 0.25); }
+
+/* 拖時間軸時，背景浮出的臉（在文字後面，不擋操作） */
+.inkface-field { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 0; display: none; }
+
+/* 前往角色相譜的過場：一張不停變形的臉 */
+.inkface-trans {
+  position: fixed; inset: 0; z-index: 200; background: #efe6d3; color: #1b1714;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  opacity: 0; transition: opacity 0.35s ease;
+}
+.inkface-trans.in { opacity: 1; }
+.inkface-trans.instant { transition: none; }
+.inkface-trans.out { opacity: 0; transition: opacity 0.55s ease; }
+.inkface-trans-t { font-family: "Noto Serif TC", serif; font-weight: 900; font-size: clamp(34px, 5vw, 64px); letter-spacing: 0.3em; }
+.inkface-trans-s { font-size: 14px; letter-spacing: 0.4em; color: #b8322a; font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .ln-handle, .ln-drag-hint { animation: none; } }

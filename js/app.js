@@ -1299,11 +1299,25 @@
       <div class="ln-segs">${segs}</div>
       <div class="ln-ticks">${ticks}</div>
       <div class="ln-now" style="left:${pct(S.userAge)}%"><span>現在 ${S.userAge}</span></div>
+      <div class="ln-fill" id="ln-fill"></div>
+      <div class="ln-handle" id="ln-handle" aria-hidden="true"><i></i><i></i><i></i></div>
       <div class="ln-bubble" id="ln-bubble">${S.age} 歲</div>
+      <div class="ln-drag-hint" aria-hidden="true">← 拖動時間軸 →</div>
       <input type="range" class="ln-range" id="age-range" min="1" max="99" value="${S.age}" aria-label="年紀">`;
     track.hidden = false;
     const range = $("age-range");
-    range.addEventListener("input", () => setAge(Number(range.value)));
+    range.addEventListener("input", () => { setAge(Number(range.value)); track.classList.add("used"); });
+    // 只有拖時間軸的時候，整個頁面浮出許多張跟著年紀變化的臉
+    if (window.InkFace) {
+      S.inkField = S.inkField || window.InkFace.field();
+      const f = S.inkField;
+      const on = () => { f.setAge(S.age); f.start(); document.body.classList.add("ln-dragging"); };
+      const off = () => { f.stop(); document.body.classList.remove("ln-dragging"); };
+      range.addEventListener("pointerdown", on);
+      range.addEventListener("touchstart", on, { passive: true });
+      for (const ev of ["pointerup", "pointercancel", "touchend", "blur"]) range.addEventListener(ev, off);
+      window.addEventListener("pointerup", off);
+    }
   }
 
   function renderLiunianPanel() {
@@ -1432,6 +1446,10 @@
     if (range && Number(range.value) !== age) range.value = age;
     const bubble = $("ln-bubble");
     if (bubble) { bubble.textContent = `${age} 歲`; bubble.style.left = `${((age - 1) / 98) * 100}%`; }
+    const handle = $("ln-handle"), fill = $("ln-fill");
+    if (handle) handle.style.left = `${((age - 1) / 98) * 100}%`;
+    if (fill) fill.style.width = `${((age - 1) / 98) * 100}%`;
+    if (S.inkField) S.inkField.setAge(age);
     const st = R.stageOf(age);
     if (st.key === S.lnKey) return;
     if (S.lnKey && window.Sound) {
@@ -1486,16 +1504,7 @@
       <div class="dir-block">
         <div class="label">可以怎麼做</div>
         ${d.advice.length ? `<ul class="dir-list">${d.advice.map((a) => `<li><b>${a.name}</b>　${a.text}</li>`).join("")}</ul>` : ""}
-        ${window.Morph ? `<button class="morph-cta" id="btn-to-morph" type="button">
-            <span class="morph-cta-kicker">趣味時間</span>
-            <span class="morph-cta-title">變臉：變成你想成為的人</span>
-            <span class="morph-cta-sub">照相書的標準一步步改五官，最後兩張臉並排對照</span>
-          </button>` : ""}
-        <a class="morph-cta create-cta" href="create.html">
-            <span class="morph-cta-kicker">下一站</span>
-            <span class="morph-cta-title">角色相譜：從命運生成一張臉</span>
-            <span class="morph-cta-sub">反過來玩：寫下一個角色的命運，照相書畫出他的長相</span>
-          </a>
+        ${nextCards()}
       </div>
       <div class="btn-row" style="margin-top:20px">
         <button class="btn btn-ghost" id="btn-back-ln" type="button">回流年</button>
@@ -2090,6 +2099,31 @@
     $("btn-again3").addEventListener("click", restart);
     bindFun();
     stagger(panelEl);
+  }
+
+  /** 看完面相後的去處：沒玩過的排前面、用醒目的黑底；玩過的退到後面、變淡並標「已玩過」 */
+  function nextCards() {
+    let createDone = false;
+    try { createDone = localStorage.getItem("mxg-visited-create") === "1"; } catch (e) {}
+    const morphDone = !!(S.visited && S.visited.morph);
+    const morph = window.Morph ? { done: morphDone, html: (cls) => `<button class="morph-cta ${cls}" id="btn-to-morph" type="button">
+            <span class="morph-cta-kicker">趣味時間${morphDone ? "・已玩過" : ""}</span>
+            <span class="morph-cta-title">${morphDone ? "再玩一次變臉" : "變臉：變成你想成為的人"}</span>
+            <span class="morph-cta-sub">照相書的標準一步步改五官，最後兩張臉並排對照</span>
+          </button>` } : null;
+    const create = { done: createDone, html: (cls) => `<a class="morph-cta ${cls}" href="create.html">
+            <span class="morph-cta-kicker">${createDone ? "角色相譜・已看過" : "下一站"}</span>
+            <span class="morph-cta-title">${createDone ? "再去捏一個角色" : "角色相譜：從命運生成一張臉"}</span>
+            <span class="morph-cta-sub">反過來玩：寫下一個角色的命運，照相書畫出他的長相</span>
+          </a>` };
+    const list = [morph, create].filter(Boolean);
+    list.sort((x, y) => x.done - y.done);
+    let primaryUsed = false;
+    return list.map((x) => {
+      const cls = x.done ? "cta-done" : primaryUsed ? "create-cta" : "";
+      if (!x.done) primaryUsed = true;
+      return x.html(cls);
+    }).join("\n        ");
   }
 
   // ---------- 趣味時間：變臉（js/morph.js） ----------
