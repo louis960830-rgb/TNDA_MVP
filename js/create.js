@@ -42,6 +42,7 @@
       const ph = P.hits.filter((h) => h.key === k).sort((a, b) => b.phrase.length - a.phrase.length)[0];
       parts.push(`<span class="cr-read-hit"><q>${ph ? ph.phrase : ""}</q>→<b>${t.label}</b></span>`);
     }
+    if (P.lookNote) parts.push(`<span class="cr-read-hit">外貌<b>${P.lookNote}</b></span>`);
     if (P.gender) parts.push(`<span class="cr-read-hit">性別<b>${GL[P.gender]}</b></span>`);
     if (P.age) parts.push(`<span class="cr-read-hit">年紀<b>${AL[P.age]}</b></span>`);
     readEl.innerHTML = parts.length
@@ -72,7 +73,8 @@
         const d = await r.json();
         if (!r.ok) throw new Error(d.error || "AI 沒有回應");
         const res = { src: "ai", traits: d.traits.map((t) => t.key), hits: d.traits.map((t) => ({ key: t.key, phrase: t.phrase, reason: t.reason })),
-          weights: Object.fromEntries(d.traits.map((t) => [t.key, t.strength])), gender: d.gender, age: d.age, summary: d.summary };
+          weights: Object.fromEntries(d.traits.map((t) => [t.key, t.strength])), gender: d.gender, age: d.age, summary: d.summary,
+          look: d.look || {}, lookNote: d.lookNote || "" };
         aiCache.set(text, res);
         return res;
       } catch (e) {
@@ -90,6 +92,7 @@
       const ph = R.hits.filter((h) => h.key === k).sort((a, b) => b.phrase.length - a.phrase.length)[0] || {};
       return `<span class="cr-read-hit"><q>${esc(ph.phrase || "")}</q>→<b>${t.label}</b>${ph.reason ? `<i>${esc(ph.reason)}</i>` : ""}</span>`;
     });
+    if (R.lookNote) parts.push(`<span class="cr-read-hit">外貌<b>${esc(R.lookNote)}</b></span>`);
     if (R.gender) parts.push(`<span class="cr-read-hit">性別<b>${GL[R.gender]}</b></span>`);
     if (R.age) parts.push(`<span class="cr-read-hit">年紀<b>${AL[R.age]}</b></span>`);
     const head = R.src === "ai"
@@ -119,7 +122,7 @@
   }
   function drawWith(R, text) {
     const keys = [...new Set([...R.traits, ...chosen])];
-    const opts = { gender: getGender() || R.gender || null, age: getAge() || R.age || null, weights: R.weights };
+    const opts = { gender: getGender() || R.gender || null, age: getAge() || R.age || null, weights: R.weights, look: R.look };
     const seed = (Math.random() * 4294967296) >>> 0;
     const face = F.make(keys, opts, seed);
     const name = $("cr-name").value.trim();

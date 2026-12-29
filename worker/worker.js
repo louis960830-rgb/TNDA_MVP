@@ -40,6 +40,17 @@ gu｜性格｜孤高出世
 yan｜性格｜嚴肅持重`;
 const KEYS = CATALOG.split("\n").map((l) => l.split("｜")[0]);
 
+// 可以直接指定的外貌（數字 -2 到 2，0 是普通）
+const LOOK = {
+  fat: "胖瘦：2 極胖（雙下巴、臉圓、肉多），-1.5 皮包骨",
+  faceW: "臉寬窄", faceL: "臉長短", eyeLen: "眼睛長短", eyeH: "眼睛大小（張開程度）",
+  eyeSlant: "眼尾上揚（正）或下垂（負）", browThick: "眉毛粗濃", browAngle: "眉毛上揚（正）或八字眉（負）",
+  noseTip: "鼻頭大而肉", noseHook: "鷹勾鼻", mouthW: "嘴巴寬", lipThick: "嘴唇厚",
+  mouthCorner: "嘴角上揚（正）或下垂（負）", cheekbone: "顴骨高突", jawW: "下顎寬方", chinPoint: "下巴尖",
+  earSize: "耳朵大", hollow: "臉頰凹陷",
+};
+const LOOK_KEYS = Object.keys(LOOK);
+
 const PROMPT = `你是精通中國傳統相書（麻衣相法、神相全編）的角色設計顧問。
 使用者會用自己的話描述一個虛構角色的命運、個性或身分，可能是白話、網路用語、髒話、反諷或很短的一句。
 請像一個懂人情世故的人一樣讀懂它，判斷這個角色符合下面哪些「命運」，每行格式是 key｜分類｜名稱：
@@ -55,7 +66,12 @@ ${CATALOG}
 - reason：用繁體中文、一句話（20 字內）說為什麼這樣判斷，口吻直接。
 - gender：角色本人的性別 m / f；看不出來就 null。注意「她的男朋友」是在說別人，角色本人是女的。
 - age：角色「現在」的年紀 teen（18 歲以下）/ young（18–35）/ mid（36–57）/ old（58 以上）；看不出來就 null。「少年得志」講的是過去，不代表現在是少年。
-- summary：用繁體中文一句話（30 字內）總結你讀到的這個人，像相士開口的第一句。`;
+- 隱含的命運也要讀出來：例如「吃到撐死」既是中年破敗也是短命；「被毒死」是短命；「臭婊子」是桃花多情。
+- summary：用繁體中文一句話（30 字內）總結你讀到的這個人，像相士開口的第一句。
+- look：描述裡直接講到、或強烈暗示的外貌，才填對應的數字，其他不要填；沒提到外貌就給空物件。可用的欄位：
+${LOOK_KEYS.map((k) => `  ${k}：${LOOK[k]}`).join("\n")}
+  例如「死肥豬」「吃到撐死」→ fat 1.8、faceW 0.8；「瘦得像竹竿」→ fat -1.5、hollow 1.2；「獐頭鼠目」→ faceL 0.8、eyeH -1、chinPoint 1.2；「濃眉大眼」→ browThick 1.4、eyeH 1.2；「尖嘴猴腮」→ chinPoint 1.3、hollow 1、mouthW -0.6。
+- lookNote：如果有填 look，用繁體中文 15 字內說外貌重點（例如「滿臉橫肉、雙下巴」）；沒有就空字串。`;
 
 const SCHEMA = {
   type: "OBJECT",
@@ -76,8 +92,10 @@ const SCHEMA = {
     gender: { type: "STRING", enum: ["m", "f", "null"] },
     age: { type: "STRING", enum: ["teen", "young", "mid", "old", "null"] },
     summary: { type: "STRING" },
+    look: { type: "OBJECT", properties: Object.fromEntries(LOOK_KEYS.map((k) => [k, { type: "NUMBER" }])) },
+    lookNote: { type: "STRING" },
   },
-  required: ["traits", "gender", "age", "summary"],
+  required: ["traits", "gender", "age", "summary", "look", "lookNote"],
 };
 
 function cors(origin) {
@@ -110,7 +128,7 @@ export default {
     const body = {
       systemInstruction: { parts: [{ text: PROMPT }] },
       contents: [{ role: "user", parts: [{ text: `角色描述：${text}` }] }],
-      generationConfig: { temperature: 0.4, maxOutputTokens: 800, responseMimeType: "application/json", responseSchema: SCHEMA },
+      generationConfig: { temperature: 0.4, maxOutputTokens: 1200, responseMimeType: "application/json", responseSchema: SCHEMA },
       // 使用者可能會寫髒話來描述角色，只擋最嚴重的
       safetySettings: ["HARM_CATEGORY_HARASSMENT", "HARM_CATEGORY_HATE_SPEECH", "HARM_CATEGORY_SEXUALLY_EXPLICIT", "HARM_CATEGORY_DANGEROUS_CONTENT"]
         .map((category) => ({ category, threshold: "BLOCK_ONLY_HIGH" })),
@@ -139,6 +157,10 @@ export default {
     if (!["m", "f"].includes(parsed.gender)) parsed.gender = null;
     if (!["teen", "young", "mid", "old"].includes(parsed.age)) parsed.age = null;
     parsed.summary = String(parsed.summary || "").slice(0, 60);
+    const look = {};
+    for (const k of LOOK_KEYS) { const v = Number(parsed.look && parsed.look[k]); if (Number.isFinite(v) && v !== 0) look[k] = Math.max(-2, Math.min(2, v)); }
+    parsed.look = look;
+    parsed.lookNote = String(parsed.lookNote || "").slice(0, 30);
     return json(parsed, 200, origin);
   },
 };

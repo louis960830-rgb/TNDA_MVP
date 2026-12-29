@@ -34,7 +34,7 @@
     "eyeLen", "eyeH", "eyeSlant", "irisSmall", "irisPos", "eyeWet", "eyeSpacing",
     "noseBridge", "noseTip", "noseAla", "nostrilShow", "noseHook", "noseThin", "noseCrooked",
     "philtrumLen", "mouthW", "lipThick", "mouthCorner", "earSize", "earLobe",
-    "faling", "fishtail", "templeSunk", "xuanzhen", "hollow",
+    "faling", "fishtail", "templeSunk", "xuanzhen", "hollow", "fat",
   ];
 
   // ---------- 命運 → 相書特徵 ----------
@@ -194,7 +194,11 @@
     else if (/老翁|老婦|老嫗|老人|老者|白髮|年邁|爺爺|奶奶|阿公|阿嬤|老太太|老先生|老頭|老婆婆|老奶奶|老農|老和尚/.test(a)) age = "old";
     else if (/中年|大叔|阿姨|大嬸/.test(a)) age = "mid";
     else if (/青年|年輕人|大學生|少爺|公子|小姐|姑娘/.test(a)) age = "young";
-    return { traits, gender, age, hits };
+    // 外貌：直接寫到胖瘦
+    const look = {};
+    if (/肥|胖|大腹便便|圓滾滾|吃到撐|暴食|噸位/.test(t)) { look.fat = /死肥|超胖|很胖|肥豬|撐死|噸位/.test(t) ? 1.8 : 1.2; hits.push({ key: "_look", phrase: (t.match(/[^，。、]*?(肥|胖|撐|暴食|噸位)[^，。、]*/) || [""])[0] }); }
+    else if (/瘦|竹竿|皮包骨|骨瘦如柴|乾癟/.test(t)) look.fat = /皮包骨|骨瘦如柴|竹竿/.test(t) ? -1.5 : -1;
+    return { traits, gender, age, hits, look, lookNote: look.fat > 0 ? "體型肥胖" : look.fat < 0 ? "體型削瘦" : "" };
   }
 
   // ---------- 生成一張臉的參數 ----------
@@ -211,7 +215,7 @@
     const gauss = () => { let u = 0, v = 0; while (!u) u = rng(); while (!v) v = rng(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
     const pick = (arr) => arr[Math.floor(rng() * arr.length)];
     const p = {};
-    const WIDE = { faceW: 0.75, faceL: 0.75, eyeLen: 0.7, eyeH: 0.7, eyeSlant: 0.7, noseTip: 0.6, mouthW: 0.65, lipThick: 0.6, browAngle: 0.7, browThick: 0.65, browLen: 0.6, jawW: 0.65 };
+    const WIDE = { fat: 0.5, faceW: 0.75, faceL: 0.75, eyeLen: 0.7, eyeH: 0.7, eyeSlant: 0.7, noseTip: 0.6, mouthW: 0.65, lipThick: 0.6, browAngle: 0.7, browThick: 0.65, browLen: 0.6, jawW: 0.65 };
     for (const k of PARAMS) p[k] = clamp(gauss() * (WIDE[k] || 0.5), -1.4, 1.4);
     p.noseCrooked = gauss() * 0.12;
     p.eyeWet = clamp(rng() * 0.35 - 0.1, 0, 1);
@@ -225,7 +229,18 @@
       const s = (0.85 + rng() * 0.45) * ((opts.weights && opts.weights[tr.key]) || 1);   // 每次強度不同；AI 讀出來的輕重再乘上去
       for (const [k, v] of Object.entries(tr.d)) p[k] += v * s;
     }
-    for (const k of PARAMS) p[k] = clamp(p[k], -1.8, 1.8);
+    // 富貴、忠厚的人多半圓潤，短命、孤寒的偏瘦
+    const FAT = { dafu: 0.6, wanFu: 0.4, zhong: 0.25, zhongFa: 0.2, yao: -0.4, wanGu: -0.35, gu: -0.3, zaonianKan: -0.2 };
+    for (const tr of traits) if (FAT[tr.key]) p.fat += FAT[tr.key] * (0.7 + rng() * 0.6);
+    // AI 從文字直接讀到的外貌（例如「死肥豬」→ 很胖），蓋過隨機值
+    if (opts.look) for (const [k, v] of Object.entries(opts.look)) if (PARAMS.includes(k) && Number.isFinite(v)) p[k] = p[k] * 0.25 + v;
+    for (const k of PARAMS) p[k] = clamp(p[k], -1.8, k === "fat" ? 2 : 1.8);
+    // 胖：法令深、下巴肉；瘦：兩頰凹、顴骨突
+    const fatP = Math.max(0, p.fat), thinP = Math.max(0, -p.fat);
+    p.faling = clamp(p.faling + 0.5 * fatP, -1.8, 1.8);
+    p.chinFull = clamp(p.chinFull + 0.6 * fatP, -1.8, 1.8);
+    p.hollow = clamp(p.hollow + 0.7 * thinP, -0.5, 1.6);
+    p.cheekbone = clamp(p.cheekbone + 0.5 * thinP, -1.8, 1.8);
 
     const gender = opts.gender || (traits.some((t) => t.key === "wu") && rng() < 0.75 ? "m" : rng() < 0.5 ? "m" : "f");
     const ageKey = opts.age || pick(["teen", "young", "young", "mid", "mid", "old"]);
@@ -347,12 +362,14 @@
     const r = [1 + 0.17 * p.foreheadH, 1 + 0.15 * p.midH, 1 + 0.17 * p.lowerH];
     const rs = r[0] + r[1] + r[2];
     const y0 = 345 + (face.shift || 0);
-    const browY = y0 + F * r[0] / rs, noseY = browY + F * r[1] / rs, chinY = noseY + F * r[2] / rs;
-    const hw = 205 * (1 + 0.14 * p.faceW - 0.05 * p.faceL) * (face.scale || 1);
-    const tempHW = hw * (0.9 + 0.13 * p.foreheadW);
-    const cheekHW = hw * (1 + 0.09 * p.cheekbone);
-    const jawHW = hw * (0.78 + 0.15 * p.jawW);
-    const chinHW = Math.max(14, hw * (0.3 - 0.13 * Math.max(0, p.chinPoint) + 0.07 * Math.max(0, -p.chinPoint) + 0.05 * p.chinFull));
+    const browY = y0 + F * r[0] / rs, noseY = browY + F * r[1] / rs, chinY = noseY + F * r[2] / rs + 22 * Math.max(0, p.fat || 0);
+    const fat = Math.max(0, p.fat || 0), thin = Math.max(0, -(p.fat || 0));
+    const hw0 = 205 * (1 + 0.14 * p.faceW - 0.05 * p.faceL - 0.07 * thin) * (face.scale || 1);
+    const hw = hw0 * (1 + 0.08 * fat);
+    const tempHW = hw0 * (0.9 + 0.13 * p.foreheadW);   // 胖的人額頭不太變，肉長在下半臉
+    const cheekHW = hw * (1 + 0.09 * p.cheekbone + 0.05 * fat);
+    const jawHW = hw * (0.78 + 0.15 * p.jawW + 0.3 * fat);
+    const chinHW = Math.max(14, hw * (0.3 - 0.13 * Math.max(0, p.chinPoint) + 0.07 * Math.max(0, -p.chinPoint) + 0.05 * p.chinFull + 0.12 * fat));
     const old = face.age > 58 ? smooth((face.age - 58) / 20) : 0;
     const sag = old * 10;
     const R = [
@@ -361,25 +378,36 @@
       { x: tempHW, y: y0 + F * 0.12 },
       { x: tempHW * 0.99, y: browY },
       { x: cheekHW, y: browY + (noseY - browY) * 0.45 },
-      { x: cheekHW * 0.97 - hw * 0.03 * (1 - p.jawW), y: noseY },
+      { x: cheekHW * (0.97 + 0.12 * fat - 0.06 * thin) - hw * 0.03 * (1 - p.jawW), y: noseY + 12 * fat },
       { x: jawHW, y: noseY + (chinY - noseY) * 0.45 + sag },
-      { x: chinHW + (jawHW - chinHW) * 0.36, y: chinY - (chinY - noseY) * 0.12 + sag * 0.6 },
+      { x: chinHW + (jawHW - chinHW) * (0.36 + 0.3 * Math.min(fat, 1.5)), y: chinY - (chinY - noseY) * (0.12 + 0.04 * fat) + sag * 0.6 },
       { x: chinHW, y: chinY - 5 * p.chinFull },
       { x: 0, y: chinY },
     ];
+    // 胖：輪廓往橢圓靠，下巴變圓、腮幫鼓起；額頭不太變
+    if (fat > 0) {
+      const yc = noseY - (noseY - browY) * 0.1, a = cheekHW * (1.04 + 0.06 * fat);
+      const bUp = yc - (y0 - F * 0.07), bDn = chinY - yc;
+      for (const q of R) {
+        const b = q.y < yc ? bUp : bDn, u = clamp((q.y - yc) / b, -1, 1);
+        const ex = a * Math.sqrt(1 - u * u);
+        const t = clamp(0.5 * fat, 0, 0.85) * (q.y < browY ? 0.25 : 1);
+        if (q.x > 0) q.x = q.x * (1 - t) + ex * t;
+      }
+    }
     const asym = face.asym;
     const outline = R.concat(R.slice(1, -1).reverse().map((q) => ({ x: -q.x * (1 + asym), y: q.y })))
       .map((q) => ({ x: cx + q.x, y: q.y }));
     const eyeY = browY + (noseY - browY) * 0.32;
     const eyeCX = cheekHW * (0.43 + 0.05 * p.eyeSpacing);
-    const eyeL = 84 * (1 + 0.22 * p.eyeLen) * (face.ageKey === "teen" ? 1.06 : 1);
-    const eyeH = eyeL * clamp(0.33 + 0.11 * p.eyeH, 0.17, 0.55) * (1 - 0.15 * old);
+    const eyeL = 84 * (1 + 0.22 * p.eyeLen) * (face.ageKey === "teen" ? 1.06 : 1) * (1 - 0.08 * fat);
+    const eyeH = eyeL * clamp(0.33 + 0.11 * p.eyeH, 0.17, 0.55) * (1 - 0.15 * old) * (1 - 0.22 * fat);
     const lipTop = noseY + (chinY - noseY) * 0.25 * (1 + 0.32 * p.philtrumLen);
     const upLip = 11 * (1 + 0.6 * p.lipThick) * (1 - 0.3 * old), loLip = 15 * (1 + 0.6 * p.lipThick) * (1 - 0.3 * old);
     const mouthY = lipTop + upLip;
     const mw = cheekHW * 0.42 * (1 + 0.22 * p.mouthW);
     const aw = 50 * (1 + 0.24 * p.noseAla - 0.25 * p.noseThin);
-    return { cx, F, y0, browY, noseY, chinY, hw, tempHW, cheekHW, jawHW, chinHW, outline: catmull(outline, true, 10), eyeY, eyeCX, eyeL, eyeH, lipTop, upLip, loLip, mouthY, mw, aw, old };
+    return { cx, F, y0, browY, noseY, chinY, hw, tempHW, cheekHW, jawHW, chinHW, outline: catmull(outline, true, 10), eyeY, eyeCX, eyeL, eyeH, lipTop, upLip, loLip, mouthY, mw, aw, old, fat, thin };
   }
 
   // ---------- 畫 ----------
@@ -400,8 +428,8 @@
     const X = (dx, s = 1) => cx + dx * s;
 
     // ---- 衣服與脖子 ----
-    const neckW = G.jawHW * 0.62, neckTop = G.noseY + (G.chinY - G.noseY) * 0.5, collarY = G.chinY + 105;
-    const shoulderY = G.chinY + 185, shoulderW = 360 + 40 * p.faceW;
+    const neckW = G.jawHW * (0.62 + 0.12 * G.fat), neckTop = G.noseY + (G.chinY - G.noseY) * 0.5, collarY = G.chinY + 105 - 35 * G.fat;
+    const shoulderY = G.chinY + 185 - 30 * G.fat, shoulderW = 360 + 40 * p.faceW + 80 * G.fat - 30 * G.thin;
     c.save();
     const robe = [{ x: X(-shoulderW - 60), y: H }, { x: X(-shoulderW - 30), y: shoulderY + 90 }, { x: X(-shoulderW * 0.75), y: shoulderY }, { x: X(-neckW - 10), y: collarY - 18 },
       { x: X(neckW + 10), y: collarY - 18 }, { x: X(shoulderW * 0.75), y: shoulderY }, { x: X(shoulderW + 30), y: shoulderY + 90 }, { x: X(shoulderW + 60), y: H }];
@@ -535,6 +563,30 @@
     const half = G.outline.length / 2;
     T.stroke(G.outline.slice(Math.floor(half * 0.12), Math.floor(half * 1.0) + 1), 4.6, 4.2, { raw: true, rough: 0.35 });
     T.stroke(G.outline.slice(Math.floor(half * 1.0), Math.floor(half * 1.88)), 5.2, 4.6, { raw: true, rough: 0.35 });
+    // 胖：雙下巴、頰肉垂
+    if (G.fat > 0.3) {
+      const f = G.fat;
+      // 第二層下巴的兩端接在臉的輪廓上
+      const top = G.chinY - (G.chinY - G.noseY) * 0.32;
+      let wd = 0; for (const q of G.outline) if (Math.abs(q.y - top) < 8) wd = Math.max(wd, Math.abs(q.x - cx));
+      wd = (wd || G.jawHW) * 0.92;
+      const dy = 16 + 22 * f;
+      const arc = catmull([{ x: cx - wd, y: top }, { x: cx - wd * 0.7, y: G.chinY + dy * 0.75 }, { x: cx, y: G.chinY + dy }, { x: cx + wd * 0.7, y: G.chinY + dy * 0.75 }, { x: cx + wd, y: top }], false, 10);
+      // 第二層下巴：先挖成紙色（蓋掉脖子），再補上排線
+      const band = arc.concat([{ x: cx + wd, y: top - 2 }, { x: cx - wd, y: top - 2 }]);
+      // 只動臉外面那一圈（臉本身的排線保留）
+      const outside = () => { c.beginPath(); c.rect(0, 0, W, H); c.moveTo(G.outline[0].x, G.outline[0].y); for (const q of G.outline) c.lineTo(q.x, q.y); c.closePath(); c.clip("evenodd"); };
+      c.save(); outside(); c.globalCompositeOperation = "destination-out"; path(c, band, true); c.fill(); c.restore();
+      c.save(); outside(); path(c, band, true); c.clip();
+      T.hatch({ x0: cx - wd - 4, y0: top - 4, x1: cx + wd + 4, y1: G.chinY + dy + 4 }, 1.08, 4.3, (x, y) => clamp(0.15 + 0.55 * smooth((cx - x) / wd) + 0.6 * smooth((y - G.chinY - dy * 0.45) / (dy * 0.6)), 0, 1), 2.5);
+      c.restore();
+      T.stroke(arc, 4.2, 4.2, { raw: true, rough: 0.3 });
+      // 頰肉：從顴骨繞到嘴角外側的弧，越胖越深
+      side((s) => {
+        const pts = [{ x: X(G.cheekHW * 0.55, s), y: G.noseY - 20 }, { x: X(G.cheekHW * 0.74, s), y: G.mouthY }, { x: X(G.jawHW * 0.62, s), y: G.chinY - 24 }];
+        T.stroke(catmull(pts, false, 6), 0.8, 2.6 * Math.min(f, 1.5), { per: 2 });
+      });
+    }
 
     // ---- 眉 ----
     const browDraw = (s) => {
@@ -617,6 +669,8 @@
         const a = (-0.5 + i * 0.32) ;
         T.stroke([{ x: tail.x + s * 10, y: tail.y + i * 3 }, { x: tail.x + s * (28 + i * 4), y: tail.y + Math.sin(a) * 18 + i * 4 }], 1.6, 0.6, { per: 3 });
       }
+      // 胖：眼下肉把眼睛擠小
+      if (G.fat > 0.5) T.stroke(lower.slice(3, 12).map((q) => ({ x: q.x, y: q.y + Hh * 0.45 + 2 })), 0.6, 1.4 * G.fat, { per: 3 });
       // 眼袋
       if (G.old > 0.3) T.stroke(lower.slice(2, 13).map((q) => ({ x: q.x, y: q.y + Hh * 0.7 })), 0.8, 1.6, { per: 3 });
     };
