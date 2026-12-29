@@ -340,21 +340,24 @@
     const side = (o, i) => (Q(o).x < Q(i).x ? -1 : 1);   // 往臉外側的方向
 
     // 抬頭紋
-    group("forehead", 24, 85, 0.28, 0.14, wf * 0.85, (c) => {
-      c.lineWidth = wf;
-      const topF = Math.max(hy + fh * 0.04, browTopY - fh * 0.32);
+    // 抬頭紋：三到四條，長短、間距、深淺都不一樣，中間深、兩端淡出，常常斷開
+    group("forehead", 26, 88, 0.17, 0.09, wf * 1.0, (c) => {
+      const topF = Math.max(hy + fh * 0.05, browTopY - fh * 0.3);
       const xl = Q(54).x + fw * 0.05, xr = Q(284).x - fw * 0.05;
-      for (let k = 0; k < 5; k++) {
-        const t = 0.16 + k * 0.17;
+      const r = rng(31);
+      const ts = [0.2, 0.42, 0.62, 0.8];
+      ts.forEach((t0, k) => {
+        const t = t0 + (r() - 0.5) * 0.06;
         const yk = browTopY - (browTopY - topF) * t;
-        if (yk < topF) break;
+        if (yk < topF) return;
+        const a = 0.06 + r() * 0.22, b = 0.94 - r() * 0.22;   // 每條起訖不同
         const pts = [];
-        for (let j = 0; j <= 8; j++) {
-          const u = j / 8;
-          pts.push({ x: xl + (xr - xl) * u, y: yk - Math.sin(u * Math.PI) * eyeW * 0.08 + Math.sin(u * Math.PI * 2) * eyeW * 0.03 * (k % 2 ? 1 : -1) });
+        for (let j = 0; j <= 10; j++) {
+          const u = a + (b - a) * (j / 10);
+          pts.push({ x: xl + (xr - xl) * u, y: yk - Math.sin(u * Math.PI) * eyeW * (0.06 + 0.04 * r()) + Math.sin(u * Math.PI * (2 + k)) * eyeW * 0.025 });
         }
-        stroke(c, pts, wf * (1.25 - k * 0.12), 1 - k * 0.14, 11 + k * 7, { gaps: 0.3, jitter: wf * 1.1 });
-      }
+        stroke(c, pts, wf * (1.1 - k * 0.1), [0.9, 1, 0.75, 0.5][k], 11 + k * 7, { gaps: 0.42, jitter: wf * 1.3, taper: 1.1 });
+      });
     });
     // 眉間紋（川字）
     group("glabella", 35, 80, 0.2, 0.1, wf * 0.7, (c) => {
@@ -409,7 +412,7 @@
       }
     });
     // 法令紋：鼻翼到嘴角外側，外側是鼓起的臉頰肉
-    group("nasolabial", 22, 88, 0.32, 0.3, fw * 0.007, (c) => {
+    group("nasolabial", 22, 88, 0.24, 0.3, fw * 0.01, (c) => {
       for (const [al, mc, o, i] of [[129, 61, 33, 133], [358, 291, 263, 362]]) {
         const s = side(o, i), a = Q(al), m = Q(mc);
         const pts = [{ x: a.x + s * eyeW * 0.04, y: a.y - eyeW * 0.08 }, { x: a.x + s * mw * 0.16, y: (a.y + m.y) / 2 }, { x: m.x + s * mw * 0.13, y: m.y + mw * 0.05 }, { x: m.x + s * mw * 0.1, y: m.y + mw * 0.3 }];
@@ -423,7 +426,7 @@
       }
     });
     // 木偶紋與嘴邊肉
-    group("marionette", 45, 92, 0.24, 0.22, fw * 0.007, (c) => {
+    group("marionette", 45, 92, 0.15, 0.2, fw * 0.011, (c) => {
       for (const [mc, o, i] of [[61, 33, 133], [291, 263, 362]]) {
         const s = side(o, i), m = Q(mc);
         const bot = chinY - (chinY - m.y) * 0.42;
@@ -474,7 +477,7 @@
       }
     }, null, "neck");
     // 凹陷：太陽穴、顴骨下方、眼窩
-    group("hollow", 55, 95, 0.12, 0.05, fw * 0.03, (c) => {
+    group("hollow", 55, 95, 0.08, 0.05, fw * 0.04, (c) => {
       for (const [t, cb, o, i] of [[127, 187, 33, 133], [356, 411, 263, 362]]) {
         const s = side(o, i);
         const tp = Q(t), cp = Q(cb);
@@ -593,12 +596,12 @@
       if (older) {
         if (skin > 0.01) {
           // 紋理：放大原本的毛孔與起伏
-          const det = (L[i] - Lb1[i]) * 0.55 * tex + (Lb1[i] - Lb2[i]) * 0.18 * tex;
+          const det = (L[i] - Lb1[i]) * 0.45 * tex + (Lb1[i] - Lb2[i]) * 0.14 * tex;
           let nr = r + det, ng = g + det, nb = b + det;
           // 斑駁、偏黃、去飽和、暗沉
           const m = A.mottle[i] * tex;
           nr *= 1 + m * 0.07; ng *= 1 + m * 0.1; nb *= 1 + m * 0.15;
-          const lum = 0.3 * nr + 0.59 * ng + 0.11 * nb, s = 0.16 * tone;
+          const lum = 0.3 * nr + 0.59 * ng + 0.11 * nb, s = 0.1 * tone;
           nr += (lum - nr) * s; ng += (lum - ng) * s; nb += (lum - nb) * s;
           nr *= 1 - 0.01 * tone; ng *= 1 - 0.035 * tone; nb *= 1 - 0.07 * tone;
           // 老人斑
@@ -635,9 +638,13 @@
         // 頭髮：一根根變白（順著髮絲方向），鬢角先白；保留原本的髮絲紋理與明暗
         const hm = A.hairM[i];
         if (hm > 0.01 && gray > 0) {
-          const local = Math.min(1, gray * (1 + 0.4 * A.sideW[i]));
-          const wt = smooth((local - A.strand[i]) / 0.22 + 0.5);
-          const V = Math.max(40, Math.min(232, 128 + 72 * gray + (L[i] - A.hairMeanL) * 0.95 + (L[i] - Lb1[i]) * 0.8));
+          const local = Math.min(1, gray * (1 + 0.35 * A.sideW[i]));
+          // 一根根變白但不是剪貼：白髮比例隨年紀連續增加，用很寬的過渡避免一塊塊黑斑
+          const wt = clamp01(smooth((local * 1.15 - A.strand[i]) / 0.55 + 0.5) * (0.35 + 0.65 * local));
+          // 白髮的明暗沿用原本頭髮的光影與髮絲紋理（放大），才不會像一塊灰色色塊
+          // 頭髮邊緣混到背景的像素不放大紋理，避免白邊
+          const core = smooth((hm - 0.35) / 0.5);
+          const V = Math.max(55, Math.min(228, 118 + 78 * gray + core * ((Math.min(L[i], 170) - A.hairMeanL) * 1.5 + (L[i] - Lb1[i]) * 1.6 + (Lb1[i] - Lb2[i]) * 0.6)));
           const wr = V + 1, wg = V, wb = V - 3 - 6 * gray;
           // 還沒白的髮絲：褪色、稍微變淺（灰黑）
           const lum = 0.3 * r + 0.59 * g + 0.11 * b, ds = 0.4 * gray;
@@ -705,7 +712,7 @@
     const child = age < now ? smooth((13 - age) / 9) : 0;
 
     if (age > now) {
-      const sag = rel(35, 98), lid = rel(40, 96), nose = rel(30, 98), lip = rel(35, 96);
+      const sag = rel(35, 92) * 1.25, lid = rel(40, 92) * 1.15, nose = rel(30, 98), lip = rel(35, 96);
       // 下顎與嘴邊肉下垂、稍微往外
       for (const i of [172, 397]) {
         const sd = P(i).x < P(152).x ? -1 : 1;
