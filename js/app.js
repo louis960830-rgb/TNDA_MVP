@@ -1117,15 +1117,18 @@
     if (!window.InkFace) return;
     const left = r.dx, right = W - (r.dx + r.dw);
     if (Math.max(left, right) < W * 0.08) return;
-    const key = `${W}x${H}|${Math.round(r.dx)}|${Math.round(r.dy)}`;
+    const trk = $("ln-track");
+    const key = `${W}x${H}|${Math.round(r.dx)}|${Math.round(r.dy)}|${!trk || trk.hidden}`;
     if (!S.lnDecor || S.lnDecor.key !== key) {
       const faces = [], gapW = (w) => w * 0.8;
       for (const [x0, w] of [[0, left], [r.dx + r.dw, right]]) {
         if (w < W * 0.08) continue;
-        const size = Math.min(gapW(w), H * 0.22);
-        const n = Math.max(1, Math.floor((H * 0.92) / (size * 1.25)));
+        const size = Math.min(gapW(w), H * 0.2);
+        // 有時間軸時，只放在時間軸上方
+        const tr = $("ln-track"), areaH = !tr || tr.hidden ? H * 0.88 : H * 0.56;
+        const n = Math.max(1, Math.floor((areaH * 1.04) / (size * 1.25)));
         for (let k = 0; k < n; k++) {
-          faces.push({ x: x0 + w / 2 + (Math.random() - 0.5) * w * 0.15, y: H * 0.06 + (k + 0.5) * (H * 0.88 / n), s: size * (0.8 + Math.random() * 0.25),
+          faces.push({ x: x0 + w / 2 + (Math.random() - 0.5) * w * 0.15, y: H * 0.06 + (k + 0.5) * (areaH / n), s: size * (0.8 + Math.random() * 0.25),
             a: window.InkFace.random(), b: window.InkFace.random(), t: Math.random(), sp: 0.12 + Math.random() * 0.12, red: Math.random() < 0.2, rot: (Math.random() - 0.5) * 0.2 });
         }
       }

@@ -118,7 +118,7 @@
         f.t += dt * f.sp;
         if (f.t >= 1) { f.a = f.b; f.b = random(); f.t = 0; }
         c.save(); c.translate(f.x, f.y); c.rotate(f.rot);
-        draw(c, 0, 0, f.s, mix(f.a, f.b, ease(f.t)), { age, alpha: level * (f.red ? 0.55 : 0.32), lw: 1.4, color: f.red ? CINNABAR : INK });
+        draw(c, 0, 0, f.s, mix(f.a, f.b, ease(f.t)), { age, alpha: level * (f.red ? 0.45 : 0.26), lw: 1.4, color: f.red ? CINNABAR : INK });
         c.restore();
       }
       raf = requestAnimationFrame(frame);
