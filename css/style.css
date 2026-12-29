@@ -1803,7 +1803,9 @@ body.paper .quote .cite { color: var(--paper-dim); }
 
 /* 給方向：重點是文字，照片讓出一欄（照片兩欄、文字兩欄） */
 @media (min-width: 1200px) {
-  body.paper[data-stage="direction"] .viewport { grid-column: 1 / span 2; }
+  /* 照片改成直式滿版：高度撐到跟文字一樣，左右裁掉背景、臉留在中間，左邊不再空一大塊 */
+  body.paper[data-stage="direction"] .viewport { grid-column: 1 / span 2; height: calc(100vh - 150px); min-height: 520px; display: block; }
+  body.paper[data-stage="direction"] #view { width: 100%; height: 100%; max-height: none; object-fit: cover; object-position: 50% 40%; }
   body.paper[data-stage="direction"] .panel { grid-column: 3 / span 2; padding-left: 40px; max-width: 760px; }
   body.paper[data-stage="direction"] .panel h2 { font-size: 44px; }
 }
