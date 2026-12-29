@@ -412,7 +412,7 @@
       }
     });
     // 法令紋：鼻翼到嘴角外側，外側是鼓起的臉頰肉
-    group("nasolabial", 22, 88, 0.32, 0.3, fw * 0.007, (c) => {
+    group("nasolabial", 22, 88, 0.24, 0.3, fw * 0.01, (c) => {
       for (const [al, mc, o, i] of [[129, 61, 33, 133], [358, 291, 263, 362]]) {
         const s = side(o, i), a = Q(al), m = Q(mc);
         const pts = [{ x: a.x + s * eyeW * 0.04, y: a.y - eyeW * 0.08 }, { x: a.x + s * mw * 0.16, y: (a.y + m.y) / 2 }, { x: m.x + s * mw * 0.13, y: m.y + mw * 0.05 }, { x: m.x + s * mw * 0.1, y: m.y + mw * 0.3 }];
@@ -426,7 +426,7 @@
       }
     });
     // 木偶紋與嘴邊肉
-    group("marionette", 45, 92, 0.24, 0.22, fw * 0.007, (c) => {
+    group("marionette", 45, 92, 0.15, 0.2, fw * 0.011, (c) => {
       for (const [mc, o, i] of [[61, 33, 133], [291, 263, 362]]) {
         const s = side(o, i), m = Q(mc);
         const bot = chinY - (chinY - m.y) * 0.42;
@@ -477,7 +477,7 @@
       }
     }, null, "neck");
     // 凹陷：太陽穴、顴骨下方、眼窩
-    group("hollow", 55, 95, 0.12, 0.05, fw * 0.03, (c) => {
+    group("hollow", 55, 95, 0.08, 0.05, fw * 0.04, (c) => {
       for (const [t, cb, o, i] of [[127, 187, 33, 133], [356, 411, 263, 362]]) {
         const s = side(o, i);
         const tp = Q(t), cp = Q(cb);
