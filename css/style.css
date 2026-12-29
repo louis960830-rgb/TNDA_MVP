@@ -1809,3 +1809,12 @@ body.paper .quote .cite { color: var(--paper-dim); }
   body.paper[data-stage="direction"] .panel { grid-column: 3 / span 2; padding-left: 40px; max-width: 760px; }
   body.paper[data-stage="direction"] .panel h2 { font-size: 44px; }
 }
+
+/* 結尾導向角色相譜：外框款，和黑底的變臉卡區分 */
+a.morph-cta { text-decoration: none; box-sizing: border-box; }
+body.paper .create-cta { background: transparent; color: var(--paper); border: 2px solid var(--paper); margin-top: 14px; }
+body.paper .create-cta .morph-cta-title { color: var(--paper); }
+body.paper .create-cta .morph-cta-kicker { color: var(--cinnabar); }
+body.paper .create-cta .morph-cta-sub { color: var(--paper-dim); }
+body.paper .create-cta:hover { background: var(--paper); }
+body.paper .create-cta:hover .morph-cta-title, body.paper .create-cta:hover .morph-cta-sub { color: var(--ink); }

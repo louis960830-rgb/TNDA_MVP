@@ -954,6 +954,11 @@
         <button class="btn btn-link" id="morph-rewish2" type="button">換個願望</button>
         <button class="btn btn-link" id="morph-back2" type="button">回解說總覽</button>
       </div>
+      <a class="morph-cta create-cta" href="create.html">
+        <span class="morph-cta-kicker">下一站</span>
+        <span class="morph-cta-title">角色相譜：從命運生成一張臉</span>
+        <span class="morph-cta-sub">反過來玩：寫下一個角色的命運，照相書畫出他的長相</span>
+      </a>
       <p class="muted" style="margin-top:14px">純屬趣味。判讀是把改過的臉重新量一次、照同一套相書標準算出來的；照片改了，天生的骨相不會跟著改。</p>`;
     const $ = (id) => document.getElementById(id);
     $("morph-save").addEventListener("click", () => saveCompare(sb, sa, changed));

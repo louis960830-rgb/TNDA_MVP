@@ -1491,6 +1491,11 @@
             <span class="morph-cta-title">變臉：變成你想成為的人</span>
             <span class="morph-cta-sub">照相書的標準一步步改五官，最後兩張臉並排對照</span>
           </button>` : ""}
+        <a class="morph-cta create-cta" href="create.html">
+            <span class="morph-cta-kicker">下一站</span>
+            <span class="morph-cta-title">角色相譜：從命運生成一張臉</span>
+            <span class="morph-cta-sub">反過來玩：寫下一個角色的命運，照相書畫出他的長相</span>
+          </a>
       </div>
       <div class="btn-row" style="margin-top:20px">
         <button class="btn btn-ghost" id="btn-back-ln" type="button">回流年</button>
