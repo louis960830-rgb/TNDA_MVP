@@ -596,12 +596,12 @@
       if (older) {
         if (skin > 0.01) {
           // 紋理：放大原本的毛孔與起伏
-          const det = (L[i] - Lb1[i]) * 0.55 * tex + (Lb1[i] - Lb2[i]) * 0.18 * tex;
+          const det = (L[i] - Lb1[i]) * 0.45 * tex + (Lb1[i] - Lb2[i]) * 0.14 * tex;
           let nr = r + det, ng = g + det, nb = b + det;
           // 斑駁、偏黃、去飽和、暗沉
           const m = A.mottle[i] * tex;
           nr *= 1 + m * 0.07; ng *= 1 + m * 0.1; nb *= 1 + m * 0.15;
-          const lum = 0.3 * nr + 0.59 * ng + 0.11 * nb, s = 0.16 * tone;
+          const lum = 0.3 * nr + 0.59 * ng + 0.11 * nb, s = 0.1 * tone;
           nr += (lum - nr) * s; ng += (lum - ng) * s; nb += (lum - nb) * s;
           nr *= 1 - 0.01 * tone; ng *= 1 - 0.035 * tone; nb *= 1 - 0.07 * tone;
           // 老人斑
@@ -642,7 +642,9 @@
           // 一根根變白但不是剪貼：白髮比例隨年紀連續增加，用很寬的過渡避免一塊塊黑斑
           const wt = clamp01(smooth((local * 1.15 - A.strand[i]) / 0.55 + 0.5) * (0.35 + 0.65 * local));
           // 白髮的明暗沿用原本頭髮的光影與髮絲紋理（放大），才不會像一塊灰色色塊
-          const V = Math.max(55, Math.min(235, 118 + 78 * gray + (L[i] - A.hairMeanL) * 1.5 + (L[i] - Lb1[i]) * 1.6 + (Lb1[i] - Lb2[i]) * 0.6));
+          // 頭髮邊緣混到背景的像素不放大紋理，避免白邊
+          const core = smooth((hm - 0.35) / 0.5);
+          const V = Math.max(55, Math.min(228, 118 + 78 * gray + core * ((Math.min(L[i], 170) - A.hairMeanL) * 1.5 + (L[i] - Lb1[i]) * 1.6 + (Lb1[i] - Lb2[i]) * 0.6)));
           const wr = V + 1, wg = V, wb = V - 3 - 6 * gray;
           // 還沒白的髮絲：褪色、稍微變淺（灰黑）
           const lum = 0.3 * r + 0.59 * g + 0.11 * b, ds = 0.4 * gray;
@@ -710,7 +712,7 @@
     const child = age < now ? smooth((13 - age) / 9) : 0;
 
     if (age > now) {
-      const sag = rel(35, 98), lid = rel(40, 96), nose = rel(30, 98), lip = rel(35, 96);
+      const sag = rel(35, 92) * 1.25, lid = rel(40, 92) * 1.15, nose = rel(30, 98), lip = rel(35, 96);
       // 下顎與嘴邊肉下垂、稍微往外
       for (const i of [172, 397]) {
         const sd = P(i).x < P(152).x ? -1 : 1;
