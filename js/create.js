@@ -75,6 +75,8 @@
         const res = { src: "ai", traits: d.traits.map((t) => t.key), hits: d.traits.map((t) => ({ key: t.key, phrase: t.phrase, reason: t.reason })),
           weights: Object.fromEntries(d.traits.map((t) => [t.key, t.strength])), gender: d.gender, age: d.age, summary: d.summary,
           look: d.look || {}, lookNote: d.lookNote || "" };
+        // AI 沒給外貌時，至少用關鍵字補上胖瘦
+        if (!Object.keys(res.look).length) { const P = F.parse(text); res.look = P.look; res.lookNote = P.lookNote; }
         aiCache.set(text, res);
         return res;
       } catch (e) {
