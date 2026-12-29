@@ -1313,7 +1313,6 @@
       <div class="age-big"><span id="age-num">${S.age}</span> 歲</div>
       <button class="btn btn-link" id="btn-age-edit" type="button">改年齡（現在 ${S.userAge} 歲）</button>
       <div id="ln-info"></div>
-      ${window.AIAging && window.AIAging.available() ? `<div class="ai-age" id="ai-age"></div>` : ""}
       <div class="btn-row" style="margin-top:20px">
         <button class="btn btn-ghost" id="btn-back-result" type="button">回解說總覽</button>
         <button class="btn btn-primary btn-small" id="btn-to-dir" type="button">下一步：給方向</button>
