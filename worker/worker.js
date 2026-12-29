@@ -7,6 +7,12 @@
  * 需要的設定（Cloudflare → Worker → Settings → Variables and Secrets）：
  *   GEMINI_API_KEY   （Secret）你的 Gemini 金鑰
  *   GEMINI_MODEL     （選填，Text）預設 gemini-3.5-flash-lite；忙線時會自動改用其他模型
+ *   UNLOCK_CODE      （Secret）付費功能「AI 真實變老」的解鎖碼；沒設就不開放（避免被人盜刷）
+ *   IMAGE_MODEL      （選填，Text）變老用的圖片模型，預設 gemini-3.1-flash-image
+ *
+ * 兩種請求：
+ *   { text }                         → 讀角色命運（免費模型）
+ *   { mode: "age", image, from, to, code } → 把照片裡的人變老到 to 歲（付費圖片模型）
  */
 
 const ALLOWED_ORIGINS = [
@@ -118,8 +124,10 @@ export default {
     if (!ALLOWED_ORIGINS.includes(origin)) return json({ error: "不允許的來源" }, 403, origin);
     if (!env.GEMINI_API_KEY) return json({ error: "還沒設定 GEMINI_API_KEY" }, 500, origin);
 
-    let text = "";
-    try { text = String((await request.json()).text || "").trim(); } catch { return json({ error: "格式錯誤" }, 400, origin); }
+    let req;
+    try { req = await request.json(); } catch { return json({ error: "格式錯誤" }, 400, origin); }
+    if (req && req.mode === "age") return ageFace(req, env, origin);
+    let text = String((req && req.text) || "").trim();
     if (!text) return json({ error: "沒有內容" }, 400, origin);
     text = text.slice(0, 300);
 
@@ -164,3 +172,44 @@ export default {
     return json(parsed, 200, origin);
   },
 };
+
+// ---------- AI 真實變老 ----------
+async function ageFace(req, env, origin) {
+  if (!env.UNLOCK_CODE) return json({ error: "還沒開放：管理者尚未設定解鎖碼" }, 403, origin);
+  if (String(req.code || "") !== env.UNLOCK_CODE) return json({ error: "解鎖碼不對" }, 403, origin);
+  const image = String(req.image || "");
+  if (!/^[A-Za-z0-9+/=]+$/.test(image) || image.length > 2_000_000) return json({ error: "照片格式不對或太大" }, 400, origin);
+  const from = Math.round(Number(req.from)), to = Math.round(Number(req.to));
+  if (!(from >= 1 && from <= 99 && to >= 1 && to <= 99)) return json({ error: "年紀不對" }, 400, origin);
+
+  const older = to > from;
+  const prompt = `Edit this photo so the same person looks ${to} years old (they are about ${from} now).
+Keep the identity unmistakable: same face shape, bone structure, eye shape and color, nose, mouth, ethnicity, expression, head pose, camera framing, lighting, background and clothing. Do not crop, zoom, rotate or move the face.
+Only change what ${older ? "aging" : "youth"} changes, realistically for an East Asian person of this age${older ? `: skin texture and elasticity, fine lines and wrinkles (forehead, crow's feet, nasolabial folds, neck), sagging of cheeks and jawline, eye bags, thinner lips, age spots, gradually greying and thinning hair and receding hairline as appropriate for ${to}` : ": smoother and fuller skin, rounder cheeks, no wrinkles, younger hair"}.
+Photorealistic photograph, natural skin pores, no beauty filter, no makeup change, no text, no watermark.`;
+  const body = {
+    contents: [{ role: "user", parts: [{ inlineData: { mimeType: "image/jpeg", data: image } }, { text: prompt }] }],
+    generationConfig: { responseModalities: ["IMAGE"] },
+  };
+  const models = [env.IMAGE_MODEL || "gemini-3.1-flash-image", "gemini-3.1-flash-image-preview", "gemini-2.5-flash-image"];
+  let r, msg = "";
+  for (const model of [...new Set(models)]) {
+    r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+      body: JSON.stringify(body),
+    });
+    if (r.ok) break;
+    msg = await r.text();
+    if (![429, 500, 503, 404].includes(r.status)) break;
+  }
+  if (!r.ok) {
+    const billing = /billing|free tier|quota|limit: 0/i.test(msg);
+    return json({ error: billing ? "圖片模型需要在 Google AI Studio 開通付費" : r.status === 429 ? "AI 這分鐘被問太多次了，稍等一下再試" : "AI 現在太忙，稍等一下再試", status: r.status, detail: msg.slice(0, 300) }, 502, origin);
+  }
+  const data = await r.json();
+  const parts = data?.candidates?.[0]?.content?.parts || [];
+  const img = parts.find((p) => p.inlineData && p.inlineData.data);
+  if (!img) return json({ error: "AI 這次沒有畫出照片，再試一次", detail: JSON.stringify(data).slice(0, 300) }, 502, origin);
+  return json({ image: img.inlineData.data, mime: img.inlineData.mimeType || "image/png" }, 200, origin);
+}

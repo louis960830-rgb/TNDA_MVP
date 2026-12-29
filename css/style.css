@@ -1781,3 +1781,22 @@ body.paper .quote .cite { color: var(--paper-dim); }
 .cv-top-link:hover { background: var(--ink); color: var(--paper); }
 @media (max-width: 600px) { .cv-top-link { height: 44px; padding: 0 12px; font-size: 14px; letter-spacing: 0.1em; } }
 .cv-create-text .btn, a.btn { text-decoration: none; }
+
+/* 流年：付費 AI 真實變老 */
+.ai-age { margin-top: 24px; padding: 18px 20px; border: 1px solid var(--paper); background: rgba(184, 50, 42, 0.04); }
+.ai-age-head { font-family: var(--serif); font-weight: 900; font-size: 20px; letter-spacing: 0.1em; display: flex; align-items: center; gap: 10px; }
+.ai-tag { font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: 0.2em; padding: 2px 8px; border: 1px solid var(--cinnabar); color: var(--cinnabar); }
+.ai-tag.on { background: var(--cinnabar); color: #fff; }
+.ai-age p { margin: 10px 0 12px; line-height: 1.8; }
+.ai-err { color: var(--cinnabar); font-weight: 700; }
+.pay-modal { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(20, 18, 16, 0.5); }
+.pay-card { width: min(440px, 92vw); background: #efe6d3; color: #1b1714; border: 1px solid #1b1714; padding: 26px 26px 22px; }
+.pay-kicker { margin: 0 0 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.3em; color: var(--cinnabar); }
+.pay-card h3 { margin: 0 0 12px; font-family: var(--serif); font-weight: 900; font-size: 24px; line-height: 1.4; }
+.pay-card ul { margin: 0 0 10px; padding-left: 1.2em; line-height: 1.9; }
+.pay-note { font-size: 13px; line-height: 1.7; color: #5a5248; }
+.pay-price { margin: 12px 0; font-family: var(--serif); font-weight: 900; font-size: 34px; }
+.pay-price small { font-size: 14px; font-weight: 500; margin-left: 4px; }
+.pay-label { display: block; font-size: 12px; font-weight: 700; letter-spacing: 0.15em; margin-bottom: 6px; }
+.pay-input { width: 100%; box-sizing: border-box; padding: 8px 4px; font: 500 16px var(--sans); background: transparent; border: none; border-bottom: 2px solid #1b1714; outline: none; margin-bottom: 18px; color: #1b1714; }
+.pay-input.shake { animation: shake 0.4s; }

@@ -1136,7 +1136,12 @@
     ctx.beginPath();
     ctx.roundRect ? ctx.roundRect(r.dx, r.dy, r.dw, r.dh, rad) : ctx.rect(r.dx, r.dy, r.dw, r.dh);
     ctx.clip();
-    if (S.aging) window.Aging.draw(ctx, S.aging, S.age, r.dx, r.dy, r.dw, r.dh);
+    const aiOn = S.ai && S.ai.ready && S.ai.show && S.ai.snapshot === S.snapshot && S.ai.set.now === S.userAge;
+    if (aiOn && window.AIAging.draw(ctx, S.ai.set, S.age, r.dx, r.dy, r.dw, r.dh)) {
+      ctx.fillStyle = "rgba(27,23,20,0.72)"; ctx.fillRect(r.dx + 10, r.dy + 10, 92, 28);
+      ctx.fillStyle = "#efe6d3"; ctx.font = `700 ${14}px "Noto Sans TC", sans-serif`; ctx.textBaseline = "middle"; ctx.fillText("AI 生成", r.dx + 26, r.dy + 24);
+    }
+    else if (S.aging) window.Aging.draw(ctx, S.aging, S.age, r.dx, r.dy, r.dw, r.dh);
     else ctx.drawImage(S.snapshot, r.crop.x0, r.crop.y0, r.crop.cw, r.crop.ch, r.dx, r.dy, r.dw, r.dh);
     ctx.restore();
     if (!S.aging || !S.age) return;
@@ -1308,6 +1313,7 @@
       <div class="age-big"><span id="age-num">${S.age}</span> 歲</div>
       <button class="btn btn-link" id="btn-age-edit" type="button">改年齡（現在 ${S.userAge} 歲）</button>
       <div id="ln-info"></div>
+      ${window.AIAging && window.AIAging.available() ? `<div class="ai-age" id="ai-age"></div>` : ""}
       <div class="btn-row" style="margin-top:20px">
         <button class="btn btn-ghost" id="btn-back-result" type="button">回解說總覽</button>
         <button class="btn btn-primary btn-small" id="btn-to-dir" type="button">下一步：給方向</button>
@@ -1319,7 +1325,104 @@
     renderLnTrack();
     S.lnKey = null;
     setAge(S.age);
+    renderAiAge();
     stagger(panelEl);
+  }
+
+  // ---------- 付費：AI 真實變老 ----------
+  const AI_PRICE = "NT$39";
+  function aiValid() { return S.ai && S.ai.snapshot === S.snapshot && S.ai.now === S.userAge; }
+  function renderAiAge(msg) {
+    const box = $("ai-age");
+    if (!box) return;
+    const ages = window.AIAging.targetAges(S.userAge);
+    if (aiValid() && S.ai.busy) {
+      box.innerHTML = `
+        <div class="ai-age-head">AI 真實變老<span class="ai-tag">生成中</span></div>
+        <p class="muted" id="ai-age-msg">${msg || "AI 正在畫你老了的樣子…"}</p>
+        <div class="progress"><div class="progress-bar" id="ai-age-bar" style="width:${Math.round((S.ai.p || 0) * 100)}%"></div></div>`;
+      return;
+    }
+    if (aiValid() && S.ai.ready) {
+      const n = S.ai.set.frames.length - 1;
+      box.innerHTML = `
+        <div class="ai-age-head">AI 真實變老<span class="ai-tag on">已解鎖</span></div>
+        <p class="muted">已畫好 ${n} 張（${S.ai.set.frames.slice(1).map((f) => f.age).join("、")} 歲）。往右拖時間軸就會看到。${msg ? `<br>${msg}` : ""}</p>
+        <div class="btn-row"><button class="btn btn-ghost btn-small" id="btn-ai-toggle" type="button">${S.ai.show ? "改看程式推算版" : "改看 AI 版"}</button></div>`;
+      $("btn-ai-toggle").addEventListener("click", () => { S.ai.show = !S.ai.show; renderAiAge(); });
+      return;
+    }
+    if (!ages.length) { box.innerHTML = ""; return; }
+    box.innerHTML = `
+      <div class="ai-age-head">AI 真實變老<span class="ai-tag">付費</span></div>
+      <p class="muted">現在看到的皺紋和白髮是程式推算的。解鎖後由 AI 照你的臉，畫出你 ${ages[0]}${ages.length > 1 ? ` 到 ${ages[ages.length - 1]}` : ""} 歲每十年真正的樣子。${msg ? `<br><span class="ai-err">${msg}</span>` : ""}</p>
+      <button class="btn btn-primary btn-small" id="btn-ai-age" type="button">解鎖 ${AI_PRICE}</button>`;
+    $("btn-ai-age").addEventListener("click", openAiPay);
+  }
+
+  function openAiPay() {
+    const ages = window.AIAging.targetAges(S.userAge);
+    let saved = "";
+    try { saved = sessionStorage.getItem("mxg-unlock") || ""; } catch (e) {}
+    const m = document.createElement("div");
+    m.className = "pay-modal";
+    m.innerHTML = `
+      <div class="pay-card" role="dialog" aria-modal="true" aria-labelledby="pay-h">
+        <p class="pay-kicker">AI 真實變老</p>
+        <h3 id="pay-h">看見你 ${ages.join("、")} 歲的樣子</h3>
+        <ul>
+          <li>由 AI 照你的五官生成，共 ${ages.length} 張，拖時間軸切換</li>
+          <li>和程式推算版可以來回比較</li>
+        </ul>
+        <p class="pay-note">付費後，這張照片的取景範圍會傳給 Google Gemini 生成圖片；其他功能仍只在你的瀏覽器裡運算。本站不保存照片。</p>
+        <div class="pay-price">${AI_PRICE}<small>／次</small></div>
+        <label class="pay-label" for="pay-code">展示用解鎖碼（MVP 階段代替金流）</label>
+        <input class="pay-input" id="pay-code" type="password" autocomplete="off" value="${saved.replace(/"/g, "")}">
+        <div class="btn-row">
+          <button class="btn btn-ghost" type="button" id="pay-cancel">取消</button>
+          <button class="btn btn-primary" type="button" id="pay-ok">同意並生成</button>
+        </div>
+      </div>`;
+    document.body.appendChild(m);
+    const close = () => m.remove();
+    m.addEventListener("click", (e) => { if (e.target === m) close(); });
+    m.querySelector("#pay-cancel").addEventListener("click", close);
+    m.querySelector("#pay-ok").addEventListener("click", () => {
+      const code = m.querySelector("#pay-code").value.trim();
+      if (!code) { m.querySelector("#pay-code").classList.add("shake"); return; }
+      try { sessionStorage.setItem("mxg-unlock", code); } catch (e) {}
+      close();
+      runAiAge(code);
+    });
+    setTimeout(() => m.querySelector("#pay-code").focus(), 50);
+  }
+
+  async function runAiAge(code) {
+    const crop = S.aging ? S.aging.crop : window.Aging.cropOf(S.lm, S.hairY, canvas.width, canvas.height);
+    S.ai = { snapshot: S.snapshot, now: S.userAge, busy: true, ready: false, show: true, p: 0 };
+    const mine = S.ai;
+    renderAiAge();
+    try {
+      const set = await window.AIAging.generate({
+        snapshot: S.snapshot, crop, now: S.userAge, code,
+        onProgress: (p, age) => {
+          mine.p = p;
+          const bar = $("ai-age-bar"); if (bar) bar.style.width = `${Math.round(p * 100)}%`;
+          const msg = $("ai-age-msg"); if (msg && age) msg.textContent = `AI 正在畫你 ${age} 歲的樣子…（每張約 10 秒）`;
+        },
+        onFrame: (st) => { mine.set = st; mine.ready = true; },
+      });
+      mine.set = set; mine.busy = false; mine.ready = true;
+      if (S.ai !== mine) return;
+      if (window.Sound) Sound.shimmer();
+      // 直接帶到第一張 AI 年紀，讓人馬上看到差別
+      if (S.stage === "liunian") { setAge(set.frames[1] ? set.frames[1].age : S.age); renderAiAge(); }
+    } catch (e) {
+      if (S.ai !== mine) return;
+      S.ai = null;
+      if (/解鎖碼/.test(e.message)) { try { sessionStorage.removeItem("mxg-unlock"); } catch (x) {} }
+      if (S.stage === "liunian") renderAiAge(e.message);
+    }
   }
 
   function setAge(age) {
